@@ -1,0 +1,1970 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Şöbələr - CampusFix</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        body.splash-lock { overflow: hidden; }
+ 
+        /* ---------- Açılış (splash) ekranı ---------- */
+        #splash {
+            position: fixed; inset: 0; z-index: 9999;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            background: radial-gradient(circle at 30% 20%, #6366f1 0%, #4338ca 40%, #1e1b4b 100%);
+            color: #fff; overflow: hidden;
+            transition: transform .9s cubic-bezier(.76,0,.24,1), opacity .9s ease;
+        }
+        #splash.hide { transform: translateY(-100%); opacity: .6; }
+ 
+        .splash-blob {
+            position: absolute; border-radius: 9999px; filter: blur(60px); opacity: .35;
+            animation: floatBlob 6s ease-in-out infinite alternate;
+        }
+        .splash-blob.b1 { width: 18rem; height: 18rem; background: #a5b4fc; top: -4rem; left: -4rem; }
+        .splash-blob.b2 { width: 22rem; height: 22rem; background: #818cf8; bottom: -6rem; right: -5rem; animation-delay: -3s; }
+        @keyframes floatBlob { to { transform: translate(30px, -30px) scale(1.15); } }
+ 
+        .splash-logo {
+            position: relative; width: 6rem; height: 6rem; border-radius: 1.75rem;
+            background: #fff; color: #4338ca; font-size: 2.75rem;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 20px 60px rgba(0,0,0,.35);
+            animation: logoPop .9s cubic-bezier(.34,1.56,.64,1) both;
+        }
+        .splash-logo i { animation: wrenchTurn 1.4s .5s ease-in-out both; }
+        .splash-logo::after {
+            content: ""; position: absolute; inset: -10px; border-radius: 2.1rem;
+            border: 2px solid rgba(255,255,255,.55);
+            animation: ringPulse 1.6s .6s ease-out infinite;
+        }
+        @keyframes logoPop { from { transform: scale(0) rotate(-180deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
+        @keyframes wrenchTurn { 0% { transform: rotate(0); } 60% { transform: rotate(-35deg); } 100% { transform: rotate(0); } }
+        @keyframes ringPulse { from { transform: scale(1); opacity: .8; } to { transform: scale(1.5); opacity: 0; } }
+ 
+        .splash-title { margin-top: 1.5rem; font-size: 2.5rem; font-weight: 700; letter-spacing: -.02em; display: flex; }
+        .splash-title span {
+            display: inline-block; opacity: 0; transform: translateY(24px);
+            animation: letterUp .6s cubic-bezier(.22,1,.36,1) forwards;
+        }
+        @keyframes letterUp { to { opacity: 1; transform: translateY(0); } }
+ 
+        .splash-tag { margin-top: .5rem; font-size: .9rem; color: #c7d2fe; opacity: 0; animation: fadeIn .8s 1.3s forwards; }
+        @keyframes fadeIn { to { opacity: 1; } }
+ 
+        .splash-bar { margin-top: 2rem; width: 11rem; height: 4px; border-radius: 9999px; background: rgba(255,255,255,.2); overflow: hidden; }
+        .splash-bar > div { height: 100%; width: 0; background: #fff; border-radius: 9999px; animation: loadBar 2s .3s ease-in-out forwards; }
+        @keyframes loadBar { to { width: 100%; } }
+ 
+        /* ---------- Sayt məzmununun daxil olması ---------- */
+        .enter-down { opacity: 0; transform: translateY(-20px); }
+        .enter-up   { opacity: 0; transform: translateY(30px); }
+        body.site-ready .enter-down,
+        body.site-ready .enter-up {
+            opacity: 1; transform: none;
+            transition: opacity .8s ease, transform .8s cubic-bezier(.22,1,.36,1);
+        }
+        body.site-ready .enter-up { transition-delay: .25s; }
+
+        /* ---------- İzləmə: cari mərhələ nöqtəsi ---------- */
+        .pulse-dot { animation: pulseDot 1.8s ease-in-out infinite; }
+        @keyframes pulseDot { 0%,100% { box-shadow: 0 0 0 0 rgba(79,70,229,.45); } 50% { box-shadow: 0 0 0 7px rgba(79,70,229,0); } }
+
+        /* ---------- Analitika: sütun diaqramı ---------- */
+        .bar-col { transition: height .6s cubic-bezier(.22,1,.36,1); }
+ 
+        @media (prefers-reduced-motion: reduce) {
+            #splash, #splash * { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
+            .enter-down, .enter-up { opacity: 1; transform: none; }
+            .pulse-dot { animation: none; }
+            .bar-col { transition: none; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col site-ready" data-page="dept">
+<div id="diagBanner" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-[100] max-w-lg w-[calc(100%-2rem)] bg-rose-600 text-white text-xs rounded-xl p-3 shadow-xl cursor-pointer" title="Bağlamaq üçün klikləyin"></div>
+<script>
+var _dt;function diag(m){var b=document.getElementById('diagBanner');if(!b)return;b.textContent=m;b.classList.remove('hidden');b.onclick=function(){b.classList.add('hidden')};clearTimeout(_dt);_dt=setTimeout(function(){b.classList.add('hidden')},12000);}
+</script>
+    <header class="enter-down bg-indigo-700 text-white shadow-md sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-white text-indigo-700 p-2 rounded-xl shadow font-bold text-xl">
+                    <i class="fa-solid fa-screwdriver-wrench"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight">CampusFix</h1>
+                    <p class="text-xs text-indigo-200">Problemdən həllə qədər.</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <!-- Bildirişlər zəngi -->
+                <div class="relative hidden" id="notifWrapper">
+                    <button type="button" onclick="toggleNotifMenu()" id="notifBtn"
+                            class="relative bg-indigo-900/60 hover:bg-indigo-900/80 text-white p-2.5 rounded-xl border border-indigo-500/35 transition"
+                            aria-label="Bildirişlər">
+                        <i class="fa-solid fa-bell text-sm"></i>
+                        <span id="notifBadge" class="hidden absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center shadow">0</span>
+                    </button>
+
+                    <div id="notifDropdown"
+                         class="hidden fixed sm:absolute right-4 sm:right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] bg-white text-slate-800 rounded-2xl shadow-xl border border-slate-200 z-[70] overflow-hidden">
+                        <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-900">Bildirişlər</span>
+                            <button type="button" onclick="clearNotifications()"
+                                    class="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:underline">
+                                Təmizlə
+                            </button>
+                        </div>
+                        <div id="notifList" class="max-h-72 overflow-y-auto divide-y divide-slate-100 text-xs">
+                            <p class="p-4 text-center text-slate-400">Yeni bildiriş yoxdur.</p>
+                        </div>
+                    </div>
+                </div>
+            <nav class="bg-indigo-900/60 p-1 rounded-xl flex gap-1 border border-indigo-500/35"><a href="index.html" class="px-4 py-1.5 rounded-lg text-sm font-medium transition-all text-indigo-200 hover:text-white"><i class="fa-solid fa-user mr-1.5"></i> İstifadəçi</a><a href="departments.html" class="px-4 py-1.5 rounded-lg text-sm font-medium transition-all bg-white text-indigo-700 shadow"><i class="fa-solid fa-building-user mr-1.5"></i> Şöbələr</a><a href="admin.html" class="px-4 py-1.5 rounded-lg text-sm font-medium transition-all text-indigo-200 hover:text-white"><i class="fa-solid fa-user-shield mr-1.5"></i> Admin Paneli</a></nav>
+        </div>
+        </div>
+    </header>
+ 
+    <main class="enter-up flex-grow max-w-7xl w-full mx-auto px-4 py-6">
+ 
+        <!-- ŞÖBƏ SƏHİFƏLƏRİ -->
+        <section id="view-dept" class="space-y-6">
+            <div id="deptPicker" class="max-w-3xl mx-auto grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+            <div id="deptPage" class="max-w-4xl mx-auto hidden"></div>
+        </section>
+
+    </main>
+
+    <script>
+const PAGE = document.body.dataset.page;
+
+ 
+        /* ---------- Açılış animasiyası ---------- */
+        (function initSplash() {
+            const splash = document.getElementById('splash');
+            if (!splash) { document.body.classList.add('site-ready'); return; }
+            const title = document.getElementById('splashTitle');
+            "CampusFix".split('').forEach((ch, i) => {
+                const sp = document.createElement('span');
+                sp.textContent = ch;
+                sp.style.animationDelay = (0.7 + i * 0.07) + 's';
+                title.appendChild(sp);
+            });
+ 
+            const MIN_TIME = 2600; // ms
+            const start = performance.now();
+            let done = false;
+ 
+            function finish() {
+                if (done) return; done = true;
+                splash.classList.add('hide');
+                document.body.classList.add('site-ready');
+                setTimeout(() => {
+                    splash.remove();
+                    document.body.classList.remove('splash-lock');
+                }, 950);
+            }
+            function ready() {
+                const wait = Math.max(0, MIN_TIME - (performance.now() - start));
+                setTimeout(finish, wait);
+            }
+            if (document.readyState === 'complete') ready();
+            else window.addEventListener('load', ready);
+            setTimeout(finish, 5000); // ehtiyat: yükləmə uzansa da açılsın
+        })();
+ 
+        let problemsCache = [];
+        let cacheLoaded = false;
+        let currentDuplicate = null;   // hazırda tapılmış oxşar problem
+        let successTimer = null;
+        let trackedNo = null;          // hazırda izlənən müraciət nömrəsi
+        let manageId = null;           // admin modalında açıq olan müraciət
+        const localTickets = {};       // yeni göndərilən, hələ snapshot-a düşməyən müraciətlər
+
+        const NOTIF_KEY = 'campusfix_notifications';
+        let notifInitialized = false;
+        const prevProblemState = new Map();
+
+        function getNotifications() {
+            try { return JSON.parse(localStorage.getItem(NOTIF_KEY) || '[]'); } catch { return []; }
+        }
+
+        function saveNotifications(list) {
+            try { localStorage.setItem(NOTIF_KEY, JSON.stringify(list.slice(0, 50))); } catch {}
+            renderNotifications();
+        }
+
+        function addNotification(ticketNo, text) {
+            const list = getNotifications();
+            list.unshift({
+                id: Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+                ticketNo: ticketNo || '',
+                text,
+                time: fmtDT(Date.now()),
+                read: false
+            });
+            saveNotifications(list);
+        }
+
+        function clearNotifications() {
+            saveNotifications([]);
+        }
+
+        function markAllNotificationsRead() {
+            const list = getNotifications().map(n => ({ ...n, read: true }));
+            saveNotifications(list);
+        }
+
+        function toggleNotifMenu() {
+            const dd = document.getElementById('notifDropdown');
+            if (!dd) return;
+            const willOpen = dd.classList.contains('hidden');
+            dd.classList.toggle('hidden', !willOpen);
+            if (willOpen) markAllNotificationsRead();
+        }
+
+        function openNotifTicket(ticketNo) {
+            const dd = document.getElementById('notifDropdown');
+            if (dd) dd.classList.add('hidden');
+            if (!ticketNo) return;
+            switchRole('user');
+            openTracking(ticketNo, true);
+        }
+
+        function renderNotifications() {
+            const badge = document.getElementById('notifBadge');
+            const listEl = document.getElementById('notifList');
+            if (!badge || !listEl) return;
+
+            const list = getNotifications();
+            const unread = list.filter(n => !n.read).length;
+
+            if (unread > 0) {
+                badge.innerText = unread > 99 ? '99+' : String(unread);
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+
+            if (!list.length) {
+                listEl.innerHTML = '<p class="p-4 text-center text-slate-400">Yeni bildiriş yoxdur.</p>';
+                return;
+            }
+
+            listEl.innerHTML = list.map(n => `
+                <button type="button" onclick="openNotifTicket('${esc(n.ticketNo)}')"
+                        class="w-full text-left p-3.5 hover:bg-slate-50 transition flex flex-col gap-1 ${n.read ? 'bg-white' : 'bg-indigo-50/50'}">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-mono text-[11px] font-bold text-indigo-700">${esc(n.ticketNo || 'Müraciət')}</span>
+                        <span class="text-[10px] text-slate-400">${esc(n.time)}</span>
+                    </div>
+                    <p class="text-slate-700 leading-snug">${esc(n.text)}</p>
+                </button>
+            `).join('');
+        }
+
+        document.addEventListener('click', (e) => {
+            const wrapper = document.getElementById('notifWrapper');
+            const dd = document.getElementById('notifDropdown');
+            if (wrapper && dd && !wrapper.contains(e.target)) {
+                dd.classList.add('hidden');
+            }
+        });
+ 
+        const BASE_TITLE = 'CampusFix - Kampus Problemlərinin İdarə Edilməsi';
+        const CLOSED_STATUSES = ['Həll edildi', 'Bağlandı'];
+        const isActive = (p) => !CLOSED_STATUSES.includes(p.status);
+
+        const ALL_STATUSES = ['Yeni müraciət', 'Qəbul edildi', 'Baxılır', 'Həll prosesi gedir', 'Həll edildi', 'Bağlandı'];
+        const STAGES = ['Yeni müraciət', 'Qəbul edildi', 'Baxılır', 'Həll prosesi gedir', 'Həll edildi', 'Bağlandı'];
+        const STAGE_LABELS = ['Yeni müraciət', 'Qəbul edildi', 'Baxılır', 'Həll prosesi gedir', 'Həll edildi', 'Bağlandı'];
+        const PRIORITY_DAYS = { 'Kritik': 1, 'Yüksək': 3, 'Orta': 7, 'Aşağı': 14 };
+
+        const STATUS_STYLE = {
+            'Yeni':               'bg-slate-100 text-slate-700 border-slate-200',
+            'Yeni müraciət':      'bg-slate-100 text-slate-700 border-slate-200',
+            'Qəbul edildi':       'bg-sky-50 text-sky-700 border-sky-200',
+            'Baxılır':            'bg-indigo-50 text-indigo-700 border-indigo-200',
+            'İcrada':             'bg-amber-50 text-amber-700 border-amber-200',
+            'Həll prosesi gedir': 'bg-amber-50 text-amber-700 border-amber-200',
+            'Həll edildi':        'bg-emerald-50 text-emerald-700 border-emerald-200',
+            'Bağlandı':           'bg-teal-50 text-teal-700 border-teal-200'
+        };
+
+        let adminFilter = 'active';
+        let deleteTargetId = null;
+
+        function normalizeStatus(st) {
+            if (!st || st === 'Yeni') return 'Yeni müraciət';
+            if (st === 'İcrada') return 'Həll prosesi gedir';
+            return st;
+        }
+
+        function defaultDueMs(priority, baseMs = Date.now()) {
+            const days = PRIORITY_DAYS[priority] ?? 7;
+            return baseMs + days * 24 * 60 * 60 * 1000;
+        }
+ 
+        /* ---------- Köməkçi funksiyalar ---------- */
+        function esc(s) {
+            return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        }
+ 
+        // Azərbaycan hərflərini latın əsasına gətirir və kiçildir
+        function norm(s) {
+            return String(s || '').toLowerCase()
+                .replace(/\u0307/g, '')
+                .replace(/ə/g, 'e').replace(/ı/g, 'i').replace(/ö/g, 'o')
+                .replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ç/g, 'c').replace(/ğ/g, 'g')
+                .replace(/\s+/g, ' ').trim();
+        }
+        const normLoc = (s) => norm(s).replace(/[^a-z0-9]/g, '');
+ 
+        // Yalnız rəqəmlərə icazə verir, əvvəldəki sıfırları silir (0, 00, 05 → mümkün olmur)
+        function onlyNatural(el) {
+            el.value = el.value.replace(/\D/g, '').replace(/^0+/, '');
+            runDuplicateCheck();
+        }
+ 
+        // Bütün xanaların dolu və düzgün olduğunu yoxlayır
+        function validateForm() {
+            const fields = [
+                ['building', 'Bina'],
+                ['floor', 'Mərtəbə'],
+                ['room', 'Otaq / Məkan'],
+                ['senderName', 'Adınız'],
+                ['contact', 'Əlaqə (email və ya telefon)'],
+                ['description', 'Problemin təsviri']
+            ];
+            for (const [id, label] of fields) {
+                const el = document.getElementById(id);
+                if (!el.value.trim()) {          // yalnız boşluqdan ibarət olanı da tutur
+                    showSuccess(`"${label}" xanası doldurulmalıdır.`, true);
+                    el.focus();
+                    return false;
+                }
+            }
+            const isNatural = (v) => /^[1-9]\d*$/.test(v.trim());
+            for (const [id, label] of [['floor', 'Mərtəbə'], ['room', 'Otaq']]) {
+                const el = document.getElementById(id);
+                if (!isNatural(el.value)) {
+                    showSuccess(`"${label}" 0-dan böyük natural ədəd olmalıdır.`, true);
+                    el.focus();
+                    return false;
+                }
+            }
+            if (!document.getElementById('category').value) {
+                showSuccess('Şöbəni (kateqoriyanı) seçin.', true);
+                document.getElementById('category').focus();
+                return false;
+            }
+            const ct = document.getElementById('contact').value.trim();
+            if (!(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ct) || ct.replace(/\D/g, '').length >= 9)) {
+                showSuccess('Əlaqə xanasına düzgün email və ya telefon nömrəsi yazın.', true);
+                document.getElementById('contact').focus();
+                return false;
+            }
+            return true;
+        }
+
+        /* ---------- Tarix / vaxt köməkçiləri ---------- */
+        function fmtDT(ms) {
+            if (!ms) return '—';
+            return new Date(ms).toLocaleString('az-AZ', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        }
+        // <input type="datetime-local"> üçün yerli vaxt formatı
+        function toLocalInput(ms) {
+            if (!ms) return '';
+            const d = new Date(ms), p = (n) => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+        }
+        function lateText(ms) {
+            const mins = Math.max(1, Math.floor((Date.now() - ms) / 60000));
+            const days = Math.floor(mins / 1440), hours = Math.floor((mins % 1440) / 60);
+            if (days > 0) return `${days} gün${hours ? ' ' + hours + ' saat' : ''}`;
+            if (hours > 0) return `${hours} saat ${mins % 60} dəq`;
+            return `${mins} dəq`;
+        }
+        // Planlaşdırılan vaxt keçib, problem isə hələ həll olunmayıb
+        // Köhnə qeydlər (history / plannedDate) ilə uyğunluq üçün oxuyucular
+        function getHistory(p) {
+            if (Array.isArray(p.statusHistory) && p.statusHistory.length) return p.statusHistory;
+            return Array.isArray(p.history) ? p.history : [];
+        }
+        function getDue(p) {
+            if (Number.isFinite(p.dueDate)) return p.dueDate;
+            if (Number.isFinite(p.plannedDate)) return p.plannedDate;
+            return null;
+        }
+        function isOverdue(p) {
+            const due = getDue(p);
+            return isActive(p) && due !== null && Date.now() > due;
+        }
+        function stageIndex(status) {
+            const normSt = normalizeStatus(status);
+            const i = STAGES.indexOf(normSt);
+            return i === -1 ? 0 : i;
+        }
+        // Mərhələyə keçid vaxtı (tarixçədən); köhnə qeydlər üçün ilk mərhələdə createdAt
+        function stageTime(p, status, i) {
+            const h = getHistory(p).filter(x => x.status === status);
+            if (h.length) return fmtDT(h[h.length - 1].at);
+            if (i === 0) return p.createdAtMs ? fmtDT(p.createdAtMs) : (p.createdAt || null);
+            return null;
+        }
+        function statusBadge(p) {
+            const label = normalizeStatus(p.status);
+            const cls = STATUS_STYLE[label] || STATUS_STYLE['Yeni müraciət'];
+            return `<span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-md border ${cls}">${esc(label)}</span>`;
+        }
+        function overdueBadge(p) {
+            return isOverdue(p)
+                ? `<span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md border bg-rose-50 text-rose-700 border-rose-200"><i class="fa-solid fa-clock"></i> Gecikir</span>`
+                : '';
+        }
+
+        /* ---------- Müraciət nömrəsi: CF-YYAA-XXXX ---------- */
+        // Nömrə həm də sənədin ID-sidir. Transaksiya eyni ID-nin təkrarlanmasına imkan vermir.
+        async function createProblemWithTicket(data) {
+            const d = new Date();
+            const prefix = `CF-${String(d.getFullYear()).slice(-2)}${String(d.getMonth() + 1).padStart(2, '0')}-`;
+            let n = 1;
+            problemsCache.forEach(p => {
+                if (typeof p.ticketNo === 'string' && p.ticketNo.startsWith(prefix)) {
+                    const v = parseInt(p.ticketNo.slice(prefix.length), 10);
+                    if (Number.isFinite(v) && v >= n) n = v + 1;
+                }
+            });
+            for (let attempt = 0; attempt < 10; attempt++, n++) {
+                const ticketNo = prefix + String(n).padStart(4, '0');
+                const ref = window.doc(window.db, "problems", ticketNo);
+                try {
+                    await window.runTransaction(window.db, async (tx) => {
+                        const snap = await tx.get(ref);
+                        if (snap.exists()) throw new Error('TICKET_EXISTS');
+                        tx.set(ref, { ...data, ticketNo });
+                    });
+                    return ticketNo;
+                } catch (err) {
+                    if (err && err.message === 'TICKET_EXISTS') continue;   // növbəti nömrəni yoxla
+                    throw err;
+                }
+            }
+            throw new Error('Unikal nömrə yaradıla bilmədi');
+        }
+
+        /* ---------- "Mənim müraciətlərim" (brauzerdə saxlanılır) ---------- */
+        function getMine() {
+            try { return JSON.parse(localStorage.getItem('campusfix_mine') || '[]'); } catch { return []; }
+        }
+        function addMine(no) {
+            if (!no) return;
+            try {
+                const list = getMine().filter(x => x !== no);
+                list.unshift(no);
+                localStorage.setItem('campusfix_mine', JSON.stringify(list.slice(0, 50)));
+            } catch {}
+        }
+ 
+        /* ---------- Sİ (Cloudflare Worker vasitəsilə Gemini) ilə dublikat aşkarlanması ---------- */
+        // Gemini açarı burada YOXDUR. O, yalnız Cloudflare Worker-də gizli saxlanılır.
+        const WORKER_URL = "https://campusfix-ai.arslannovruzlu7.workers.dev";
+ 
+        const aiCache = new Map(); // eyni sorğunu təkrar göndərməmək üçün
+ 
+        async function aiFindDuplicate(candidates, description) {
+            const key = candidates.map(c => c.id).join(',') + '|' + norm(description);
+            if (aiCache.has(key)) return aiCache.get(key);
+ 
+            const list = candidates.map((p, i) => `${i + 1}. ${p.description}`).join("\n");
+            const prompt =
+`Sən kampus problem sistemində dublikat aşkarlayırsan.
+Yeni problem mövcud problemlərdən biri ilə EYNİ konkret nasazlığı təsvir edirsə, onun nömrəsini qaytar.
+Eyni otaq/eyni əşya olsa belə, nasazlıq fərqlidirsə (məs: "proyektor işləmir" və "proyektorun pultu itib") dublikat DEYİL.
+Sinonimləri nəzərə al (stol=masa, sınıq=qırıq).
+Yalnız JSON qaytar: {"match": nömrə və ya null}
+ 
+Mövcud problemlər:
+${list}
+ 
+Yeni problem: ${description}`;
+ 
+            const res = await fetch(WORKER_URL, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    contents: [{ parts: [{ text: prompt }] }],
+                    generationConfig: { responseMimeType: "application/json", temperature: 0 }
+                })
+            });
+            if (!res.ok) throw new Error("Sİ xətası " + res.status + ": " + await res.text());
+            const data = await res.json();
+            const txt = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+            const { match } = JSON.parse(txt);
+            const found = Number.isInteger(match) ? (candidates[match - 1] || null) : null;
+            aiCache.set(key, found);
+            return found;
+        }
+ 
+        /* ---------- Dəstək verilənlərin yadda saxlanması (brauzer) ---------- */
+        function getSupported() {
+            try { return JSON.parse(localStorage.getItem('campusfix_supported') || '[]'); } catch { return []; }
+        }
+        function markSupported(id) {
+            try {
+                const list = getSupported();
+                if (!list.includes(id)) { list.push(id); localStorage.setItem('campusfix_supported', JSON.stringify(list)); }
+            } catch {}
+        }
+ 
+        /* ---------- Dublikat yoxlanışı (UI) ---------- */
+        let dupTimer = null, dupSeq = 0, dismissedFor = null;
+ 
+        // Hər düymə basılışında yox, 800 ms fasilədən sonra yoxlayır
+        function runDuplicateCheck() {
+            updateHistoryInfo();
+            clearTimeout(dupTimer);
+            dupTimer = setTimeout(doDuplicateCheck, 800);
+        }
+ 
+        function clearDuplicateUI() {
+            currentDuplicate = null;
+            document.getElementById('duplicateBox').classList.add('hidden');
+            document.getElementById('dupChecking').classList.add('hidden');
+            const submitBtn = document.getElementById('submitBtn');
+            submitBtn.disabled = false;
+            submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+        }
+ 
+        async function doDuplicateCheck() {
+            const b = document.getElementById('building').value;
+            const f = document.getElementById('floor').value;
+            const r = document.getElementById('room').value;
+            const d = document.getElementById('description').value.trim();
+            const box = document.getElementById('duplicateBox');
+            const submitBtn = document.getElementById('submitBtn');
+            const checking = document.getElementById('dupChecking');
+ 
+            const seq = ++dupSeq;
+ 
+            if (!b.trim() || !f.trim() || !r.trim() || d.length < 5 || dismissedFor === d) {
+                return clearDuplicateUI();
+            }
+ 
+            // 1) Pulsuz filtr: yalnız eyni bina + mərtəbə + otaqdakı aktiv problemlər
+            const nb = normLoc(b), nf = normLoc(f), nr = normLoc(r);
+            const candidates = problemsCache.filter(p =>
+                isActive(p) && normLoc(p.building) === nb && normLoc(p.floor) === nf && normLoc(p.room) === nr
+            );
+            if (candidates.length === 0) return clearDuplicateUI();
+ 
+            // 2) Sİ qərarı
+            checking.classList.remove('hidden');
+            let dup = null;
+            try {
+                dup = await aiFindDuplicate(candidates, d);
+            } catch (e) { console.error(e); }   // xəta olsa istifadəçini bloklama
+            if (seq !== dupSeq) return;          // köhnə cavab, ignor et
+            checking.classList.add('hidden');
+            if (!dup) return clearDuplicateUI();
+ 
+            currentDuplicate = dup;
+            document.getElementById('dupDescription').innerText = '«' + dup.description + '»';
+            document.getElementById('dupStatus').innerText = dup.status || 'Yeni';
+            document.getElementById('dupCount').innerText = dup.reportsCount || 1;
+ 
+            const supportBtn = document.getElementById('dupSupportBtn');
+            const already = getSupported().includes(dup.id);
+            supportBtn.disabled = already;
+            supportBtn.classList.toggle('opacity-60', already);
+            supportBtn.classList.toggle('cursor-not-allowed', already);
+            supportBtn.innerHTML = already
+                ? '<i class="fa-solid fa-check"></i> Artıq dəstək vermisiniz'
+                : '<i class="fa-solid fa-thumbs-up"></i> Eyni problemdir, dəstək ver (+1)';
+ 
+            box.classList.remove('hidden');
+            submitBtn.disabled = true;
+            submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
+        }
+ 
+        // "Fərqli problemdir – yenə də göndər"
+        function dismissDuplicate() {
+            dismissedFor = document.getElementById('description').value.trim();
+            dupSeq++;
+            clearDuplicateUI();
+        }
+ 
+        async function supportExisting() {
+            if (!currentDuplicate) return;
+            const id = currentDuplicate.id;
+            const no = currentDuplicate.ticketNo;
+            if (getSupported().includes(id)) return;
+            try {
+                await window.updateDoc(window.doc(window.db, "problems", id), { reportsCount: window.increment(1) });
+                markSupported(id);
+                if (no) addMine(no);    // dəstək verilən müraciət də "Mənim müraciətlərim"də görünür
+                resetUserForm();
+                renderMyList();
+                showSuccess(no
+                    ? `Mövcud problemə dəstəyiniz qeydə alındı. Müraciət nömrəsi: ${no}`
+                    : "Mövcud problemə dəstəyiniz qeydə alındı. Təşəkkür edirik!", false, 10000);
+            } catch (err) {
+                console.error(err);
+                showSuccess("Dəstək göndərilərkən xəta baş verdi.", true);
+            }
+        }
+ 
+        function showSuccess(msg, isError = false, ms = 6000) {
+            const box = document.getElementById('successBox');
+            box.className = "mb-4 text-xs p-3 rounded-xl flex items-center gap-2 border " +
+                (isError ? "bg-rose-50 border-rose-200 text-rose-700" : "bg-emerald-50 border-emerald-200 text-emerald-700");
+            box.querySelector('i').className = isError ? "fa-solid fa-circle-exclamation" : "fa-solid fa-circle-check";
+            document.getElementById('successText').innerText = msg;
+            clearTimeout(successTimer);
+            successTimer = setTimeout(() => box.classList.add('hidden'), ms);
+        }
+ 
+        function resetUserForm() {
+            document.getElementById('problemForm').reset();
+            catManual = false; pickedText = null; fillProblemOptions();
+            document.getElementById('aiPreviewBox').classList.add('hidden');
+            prioManual = false;
+            applyHazardUI([], '');
+            document.getElementById('priorityNote').innerText = '';
+            document.getElementById('historyInfo').classList.add('hidden');
+            clearTimeout(dupTimer);
+            dupSeq++;
+            dismissedFor = null;
+            clearDuplicateUI();
+        }
+ 
+        /* ---------- Naviqasiya / Auth ---------- */
+        function switchRole(role) {
+            const to = { user: 'index.html', dept: 'departments.html', admin: 'admin.html' }[role];
+            if (to && role !== PAGE) location.href = to;
+        }
+ 
+        function switchAuthMode(mode) {
+            hideAuthError();
+            const on = "flex-1 py-2 text-xs font-semibold rounded-lg bg-white text-indigo-700 shadow-sm transition";
+            const off = "flex-1 py-2 text-xs font-semibold rounded-lg text-slate-500 transition";
+            const isLogin = mode === 'login';
+            document.getElementById('loginForm').classList.toggle('hidden', !isLogin);
+            document.getElementById('registerForm').classList.toggle('hidden', isLogin);
+            document.getElementById('authTabLogin').className = isLogin ? on : off;
+            document.getElementById('authTabRegister').className = isLogin ? off : on;
+        }
+ 
+        function showAuthError(msg) {
+            document.getElementById('authErrorText').innerText = msg;
+            document.getElementById('authErrorBox').classList.remove('hidden');
+        }
+        function hideAuthError() {
+            document.getElementById('authErrorBox').classList.add('hidden');
+        }
+ 
+        // Admin qeydiyyatı üçün xüsusi kod. Təqdimatdan əvvəl öz kodunuzla əvəz edin.
+        const ADMIN_INVITE_CODE = 'CAMPUS-ADMIN-2026';
+
+        async function handleRegister(e) {
+            e.preventDefault();
+            hideAuthError();
+            const email = document.getElementById('regEmail').value;
+            const password = document.getElementById('regPassword').value;
+            const code = document.getElementById('regAdminCode').value.trim();
+            if (code !== ADMIN_INVITE_CODE) {
+                showAuthError("Admin kodu yanlışdır. Qeydiyyat mümkün deyil.");
+                return;
+            }
+            try {
+                await window.createUserWithEmailAndPassword(window.auth, email, password);
+            } catch (err) {
+                if (err.code === 'auth/email-already-in-use') showAuthError("Bu email artıq mövcuddur!");
+                else showAuthError("Qeydiyyat zamanı xəta baş verdi: " + err.message);
+            }
+        }
+ 
+        async function resetPassword() {
+            hideAuthError();
+            const email = document.getElementById('loginEmail').value.trim();
+            if (!email) return showAuthError('Əvvəlcə email xanasını doldurun, sonra "Şifrəni unutmusunuz" düyməsinə basın.');
+            try {
+                await window.sendPasswordResetEmail(window.auth, email);
+                showAuthError('Şifrə bərpa linki ' + email + ' ünvanına göndərildi (spam qovluğuna da baxın).');
+            } catch (err) { showAuthError('Göndərmək olmadı (' + (err.code || err.message) + ').'); }
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            hideAuthError();
+            const email = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPassword').value;
+            try {
+                await window.signInWithEmailAndPassword(window.auth, email, password);
+            } catch (err) {
+                if (['auth/user-not-found', 'auth/invalid-credential', 'auth/wrong-password'].includes(err.code)) {
+                    showAuthError("Bu email mövcud deyil və ya şifrə yanlışdır!");
+                } else if (err.code === 'auth/operation-not-supported-in-this-environment' || location.protocol === 'file:') {
+                    showAuthError("Səhifə file:// ilə açılıb. Giriş üçün VS Code Live Server (http://localhost) və ya hostinq ünvanından istifadə edin.");
+                } else {
+                    showAuthError("Giriş zamanı xəta baş verdi (" + (err.code || 'bilinməyən') + "): " + err.message);
+                }
+            }
+        }
+ 
+        /* ---------- Çıxış: şifrə təsdiqi ---------- */
+        function openLogoutModal() {
+            const u = window.auth && window.auth.currentUser;
+            if (!u) return logoutAdmin();
+            document.getElementById('logoutEmail').innerText = u.email || '';
+            document.getElementById('logoutPassword').value = '';
+            document.getElementById('logoutErrorBox').classList.add('hidden');
+            document.getElementById('logoutModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('logoutPassword').focus(), 50);
+        }
+
+        function closeLogoutModal() {
+            document.getElementById('logoutModal').classList.add('hidden');
+            document.getElementById('logoutPassword').value = '';
+        }
+
+        function showLogoutError(msg) {
+            document.getElementById('logoutErrorText').innerText = msg;
+            document.getElementById('logoutErrorBox').classList.remove('hidden');
+        }
+
+        async function confirmLogout(e) {
+            e.preventDefault();
+            const u = window.auth && window.auth.currentUser;
+            const pwd = document.getElementById('logoutPassword').value;
+            const btn = document.getElementById('logoutConfirmBtn');
+            if (!u) { closeLogoutModal(); return; }
+            if (!pwd) return showLogoutError('Şifrəni daxil edin.');
+
+            btn.disabled = true;
+            btn.classList.add('opacity-60', 'cursor-not-allowed');
+            try {
+                // Şifrə yalnız həmin hesabın şifrəsi ilə təkrar giriş uğurlu olarsa düzgün sayılır
+                await window.signInWithEmailAndPassword(window.auth, u.email, pwd);
+                closeLogoutModal();
+                await logoutAdmin();
+            } catch (err) {
+                if (err.code === 'auth/too-many-requests') {
+                    showLogoutError('Çox sayda yanlış cəhd. Bir az gözləyib yenidən cəhd edin.');
+                } else if (['auth/wrong-password', 'auth/invalid-credential', 'auth/invalid-login-credentials'].includes(err.code)) {
+                    showLogoutError('Şifrə yanlışdır. Çıxış mümkün olmadı.');
+                } else {
+                    showLogoutError('Xəta baş verdi: ' + (err.message || err.code));
+                }
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove('opacity-60', 'cursor-not-allowed');
+            }
+        }
+
+        async function logoutAdmin() {
+            try {
+                await window.signOut(window.auth);
+                switchRole('user');
+            } catch (err) { console.error(err); }
+        }
+ 
+        /* ---------- Sİ analizi: kateqoriya + təcililik + təhlükə ---------- */
+        const EMERGENCY_CONTACT = 'Texniki xidmət: +994 XX XXX XX XX'; // ← öz nömrənizi yazın
+
+        const PRIORITY_ORDER = { 'Kritik': 0, 'Yüksək': 1, 'Orta': 2, 'Aşağı': 3 };
+        const PRIORITY_STYLE = {
+            'Kritik': 'bg-rose-50 text-rose-700 border-rose-200',
+            'Yüksək': 'bg-orange-50 text-orange-700 border-orange-200',
+            'Orta':   'bg-amber-50 text-amber-700 border-amber-200',
+            'Aşağı':  'bg-slate-100 text-slate-600 border-slate-200'
+        };
+
+        // Mətn norm() ilə latın əsasına gətirilir, ona görə regex-lər ə→e, ı→i, ş→s kimi yazılıb
+        const HAZARDS = [
+            { label: 'Yanğın / tüstü', call: ' (yanğın xidməti: 101, həyat təhlükəsi: 112)',
+              re: /yangin|tustu|alov|od tut|yaniq|yanma iyi|yanmis iyi/,   // "yanğın söndürücü" kimi avadanlıq sözləri BENIGN-də süzülür
+              steps: ['Dərhal otaqdan və binadan çıxın, başqalarını da xəbərdar edin.',
+                      'Liftdən istifadə etməyin, pilləkənlə enin.',
+                      'Yanğını özünüz söndürməyə çalışmayın, təhlükəsiz məsafədən zəng edin.'] },
+            { label: 'Qaz', call: ' (qaz qəza xidməti: 104, həyat təhlükəsi: 112)',
+              re: /\bqaz\b|qaz iyi|sizinti/,
+              steps: ['Açıq alov yandırmayın, elektrik açarlarını və cihazları işə salıb-söndürməyin.',
+                      'Mümkünsə pəncərələri açıb otağı tərk edin.',
+                      'Təhlükəsiz məsafəyə çıxandan sonra zəng edin.'] },
+            { label: 'Partlayış təhlükəsi', call: ' (həyat təhlükəsi: 112)',
+              re: /partla/,
+              steps: ['Sahəni dərhal tərk edin və insanları uzaqlaşdırın.',
+                      'Yaxın durmayın, zədələnmiş avadanlığa toxunmayın.',
+                      'Təhlükəsiz yerdən zəng edin.'] },
+            { label: 'Elektrik təhlükəsi', call: ' (həyat təhlükəsi: 112)',
+              // "elektrik" sözü tək başına təhlükə sayılmır (məs: "elektrik kəsilib"). Yalnız real təhlükə əlamətləri:
+              re: /qigilcim|qisa qapan|cereyan\w* (vur|carp)\w*|toka? vur|elektrik (carp|vur|soku)|cereyan\w* soku|(aciq|cixmis|zedeli|korlanmis|yanmis|erimis) (elektrik )?(naqil|kabel|sim)|(naqil|kabel|rozetka|elektrik|sayqac|shit|lampa|uzadici)\w* (yanir|yandi|yanib|tustu\w*|partla\w*|qizir|eriyib|erimis)|elektrik (yangin|tehlukesi)/,
+              steps: ['Qığılcım verən naqilə, rozetkaya və cihaza toxunmayın, yaxınlaşmayın.',
+                      'Rütubətli yerdə dayanmayın, insanları təhlükəli sahədən uzaqlaşdırın.',
+                      'Sahəni xəbərdarlıqla qeyd edin və texniki xidməti gözləyin.'] },
+            { label: 'Su basması', call: ' (həyat təhlükəsi: 112)',
+              re: /su bas|\bsel\b|boru (partla|cat)|tavandan su/,
+              steps: ['Elektrik cihazlarından, rozetkalardan və uzadıcılardan uzaq durun.',
+                      'Islaq döşəmədə sürüşmə riskinə görə keçidi xəbərdarlıqla bağlayın.',
+                      'Sənəd və qiymətli əşyaları təhlükəsiz yerə köçürün.'] }
+        ];
+
+        let prioManual = false;   // istifadəçi prioriteti əl ilə dəyişibmi
+
+        // Zərərsiz ifadələr: təhlükə yoxlanışından əvvəl mətndən çıxarılır
+        const BENIGN = [
+            /yangin\s+(sondurucu\w*|siqnal\w*|detektor\w*|hidrant\w*|kran\w*|cixis\w*|nasos\w*|sistem\w*|tehlukesizlik\w*|telim\w*|xidmet\w*|qapi\w*)/g,
+            /elektrik\s+(kesil\w*|sond\w*|yoxdur|getdi|gelmir|olmur|xerc\w*|hesab\w*|qiymet\w*|pulu)/g,
+            /cereyan\w*\s+(kesil\w*|yoxdur|getdi|gelmir)/g,
+            /qaz\s+(pulu|haqqi|borcu|qiymet\w*|sayqac\w*|hesab\w*)/g
+        ];
+        // "yanğın yoxdur" kimi dərhal ardınca gələn inkar təhlükə sayılmır
+        const NEGATION_AFTER = /^\s*(yoxdur|yoxdu|yox|deyil|olmayib)\b/;
+
+        function detectHazards(text) {
+            let n = norm(text);
+            BENIGN.forEach(rx => { n = n.replace(rx, ' '); });
+            return HAZARDS.filter(h => {
+                const rx = new RegExp(h.re.source, 'g');
+                let m;
+                while ((m = rx.exec(n)) !== null) {
+                    if (!NEGATION_AFTER.test(n.slice(m.index + m[0].length))) return true;
+                    if (m[0].length === 0) rx.lastIndex++;
+                }
+                return false;
+            });
+        }
+
+        function suggestPriority(n) {
+            // Elektrik/işıq kəsilməsi təhlükə deyil, amma təcili sayılır
+            if (/elektrik (kesil|sond|yox|getdi|gelmir)|cereyan\w* (kesil|yox|getdi)|isiq (yoxdur|kesil|sond)|su axir|damir|lift|kilid|isti yoxdur/.test(n)) return 'Yüksək';
+            if (/boya|kosmetik|estetik|tozlu|leke|asilqan/.test(n)) return 'Aşağı';
+            return 'Orta';
+        }
+
+        function onPriorityManual() { prioManual = true; }
+
+        function applyHazardUI(hz, text) {
+            const sel = document.getElementById('priority');
+            const note = document.getElementById('priorityNote');
+            const box = document.getElementById('safetyBox');
+
+            if (hz.length) {
+                sel.value = 'Kritik';
+                sel.disabled = true;                       // təhlükə varsa prioritet aşağı salına bilməz
+                note.innerText = 'Təhlükə sözləri aşkarlandı: prioritet avtomatik "Kritik" təyin edildi və aşağı salınmır.';
+                const main = hz[0];                        // ən yüksək təhlükə (siyahı sırası ilə)
+                document.getElementById('safetyLabel').innerText = hz.map(h => h.label).join(', ');
+                document.getElementById('safetyContact').innerText = EMERGENCY_CONTACT;
+                document.getElementById('safetyCall').innerText = main.call;
+                document.getElementById('safetySteps').innerHTML = main.steps.map(s => `<li>${esc(s)}</li>`).join('');
+                box.classList.remove('hidden');
+            } else {
+                sel.disabled = false;
+                box.classList.add('hidden');
+                if (!prioManual) sel.value = suggestPriority(norm(text));
+                note.innerText = prioManual ? '' : 'Sİ təklifi: "' + sel.value + '". İstəsəniz dəyişə bilərsiniz.';
+            }
+        }
+
+        function countPrevious(b, f, r, cat) {
+            const nb = normLoc(b), nf = normLoc(f), nr = normLoc(r);
+            return problemsCache.filter(p =>
+                normLoc(p.building) === nb && normLoc(p.floor) === nf && normLoc(p.room) === nr && p.category === cat
+            ).length;
+        }
+
+        function updateHistoryInfo() {
+            const box = document.getElementById('historyInfo');
+            const b = document.getElementById('building').value;
+            const f = document.getElementById('floor').value;
+            const r = document.getElementById('room').value;
+            const cat = document.getElementById('category').value;
+            if (!b.trim() || !f.trim() || !r.trim()) return box.classList.add('hidden');
+            const n = countPrevious(b, f, r, cat);
+            if (n === 0) return box.classList.add('hidden');
+            document.getElementById('historyText').innerText = `Bu otaqda bu kateqoriyada əvvəl ${n} dəfə müraciət olunub`;
+            box.classList.remove('hidden');
+        }
+
+        function aiAnalyzeLive(text) {
+            const box = document.getElementById('aiPreviewBox');
+            const hz = detectHazards(text || '');
+            if (!text || (text.length < 5 && !hz.length)) {
+                box.classList.add('hidden');
+                applyHazardUI([], '');
+                return;
+            }
+            box.classList.remove('hidden');
+            const lower = text.toLowerCase();
+            let cat = "Texniki Nasazlıq";
+            if (lower.includes('internet') || lower.includes('wifi') || lower.includes('kompüter') || lower.includes('proyektor')) {
+                cat = "İT Problemi";
+            } else if (lower.includes('kitab')) {
+                cat = "Kitabxana";
+            }
+            if (catManual) cat = document.getElementById('category').value || cat;
+            document.getElementById('aiCategoryTag').innerText = cat;
+            if (!catManual) { document.getElementById('category').value = cat; fillProblemOptions(); }
+            applyHazardUI(hz, text);
+        }
+
+        function priorityBadge(p) {
+            if (!p.priority) return '';
+            const cls = PRIORITY_STYLE[p.priority] || PRIORITY_STYLE['Orta'];
+            return `<span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-md border ${cls}">${esc(p.priority)}</span>`;
+        }
+ 
+        /* ---------- Problem göndərmə ---------- */
+        async function submitProblem(e) {
+            e.preventDefault();
+ 
+            // Bütün xanaların dolu və düzgün olduğunu yoxla
+            if (!validateForm()) return;
+ 
+            // Göndərmədən əvvəl son dublikat yoxlanışı (gözləyən yoxlama varsa dərhal icra et)
+            clearTimeout(dupTimer);
+            await doDuplicateCheck();
+            if (currentDuplicate) {
+                document.getElementById('duplicateBox').scrollIntoView({ behavior: 'smooth', block: 'center' });
+                return;
+            }
+ 
+            const descText = document.getElementById('description').value.trim();
+            const hazards = detectHazards(descText);
+            // Təhlükə varsa, seçimdən asılı olmayaraq həmişə Kritik
+            const priority = hazards.length ? 'Kritik' : document.getElementById('priority').value;
+
+            const now = Date.now();
+            const catValue = document.getElementById('category').value;
+            // Eyni məkan və kateqoriyada əvvəlki müraciətlərin sayı
+            const repeatCount = countPrevious(
+                document.getElementById('building').value,
+                document.getElementById('floor').value,
+                document.getElementById('room').value,
+                catValue
+            );
+            const newProb = {
+                building: document.getElementById('building').value.trim(),
+                floor: document.getElementById('floor').value.trim(),
+                room: document.getElementById('room').value.trim(),
+                senderName: document.getElementById('senderName').value.trim(),
+                description: descText,
+                category: document.getElementById('category').value,
+                priority,
+                priorityBy: (hazards.length || !prioManual) ? 'ai' : 'user',   // 'ai' | 'user' | 'admin'
+                aiSteps: getSuggestedSteps({ description: descText, category: catValue }),
+                repeatCount,
+                hazard: hazards.length > 0,
+                status: 'Yeni',
+                createdAt: new Date(now).toLocaleDateString('az-AZ', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+                createdAtMs: now,
+                statusHistory: [{ status: 'Yeni', at: now }],
+                assignee: '',
+                assignedDept: catValue,
+                assignedAt: null,
+                dueDate: defaultDueMs(priority, now),
+                resolvedAt: null,
+                rating: 0,
+                reportsCount: 1,
+                approval: null,
+                contactHash: await hashContact(document.getElementById('contact').value)
+            };
+ 
+            try {
+                const ticketNo = await createProblemWithTicket(newProb);
+                localTickets[ticketNo] = { id: ticketNo, ticketNo, ...newProb };
+                addMine(ticketNo);
+                resetUserForm();
+                showSuccess(
+                    `Problem uğurla göndərildi və admin panelinə, həmçinin "${DEPT_LABEL[catValue] || catValue}" səhifəsinə düşdü. Müraciət nömrəniz: ${ticketNo}` +
+                    (hazards.length ? ' Təhlükəli hal olduğu üçün texniki xidmətə də dərhal zəng edin.' : ''),
+                    false, 15000
+                );
+                openTracking(ticketNo, false);
+                renderMyList();
+            } catch (err) {
+                console.error(err);
+                showSuccess("Problem göndərilərkən xəta baş verdi: " + (err.code || err.message) + (err.code === "permission-denied" ? " (Firestore Rules-da yazmağa icazə verin)" : ""), true);
+            }
+        }
+ 
+        /* ---------- Real-time sinxronizasiya ---------- */
+        function initRealtimeSync() {
+            const q = window.query(window.collection(window.db, "problems"));
+            window.onSnapshot(q, (snapshot) => {
+                const nextCache = [];
+                const nextMap = new Map();
+
+                snapshot.forEach((docSnap) => {
+                    const item = { id: docSnap.id, ...docSnap.data() };
+                    nextCache.push(item);
+                    nextMap.set(item.id, {
+                        status: item.status || 'Yeni',
+                        assignee: item.assignee || '',
+                        ticketNo: item.ticketNo || item.id
+                    });
+
+                    // Bildiriş yalnız bu cihazdan göndərilən / dəstək verilən müraciətlər üçün yaranır
+                    if (notifInitialized && prevProblemState.has(item.id) && getMine().includes(item.ticketNo || item.id)) {
+                        const prev = prevProblemState.get(item.id);
+                        const curStatus = item.status || 'Yeni';
+                        const curAssignee = item.assignee || '';
+                        const code = item.ticketNo || item.id;
+
+                        if (prev.status !== curStatus && prev.assignee !== curAssignee) {
+                            addNotification(code, `${code}: status "${curStatus}" oldu, məsul şəxs: ${curAssignee || 'təyin edilməyib'}.`);
+                        } else if (prev.status !== curStatus) {
+                            addNotification(code, `${code}: status "${prev.status}" → "${curStatus}" olaraq dəyişdirildi.`);
+                        } else if (prev.assignee !== curAssignee) {
+                            addNotification(code, curAssignee
+                                ? `${code}: məsul əməkdaş "${curAssignee}" təyin edildi.`
+                                : `${code}: məsul əməkdaş təyinatı ləğv edildi.`);
+                        }
+                    }
+                });
+
+                prevProblemState.clear();
+                nextMap.forEach((v, k) => prevProblemState.set(k, v));
+                notifInitialized = true;
+                problemsCache = nextCache;
+                cacheLoaded = true;
+
+                renderAdminView();
+                renderDeptView();
+                autoOpenFromHash();
+                autoApproveSweep();
+                renderTracking();
+                renderMyList();
+                // İstifadəçi formu doludursa, dublikat vəziyyətini yenilə
+                if (document.getElementById('description')) runDuplicateCheck();
+            }, (err) => {
+                console.error(err);
+                diag('Məlumat bazasına qoşulmaq olmur: ' + (err.code || err.message) + (err.code === 'permission-denied' ? ' (Firestore Rules-u yoxlayın)' : ''));
+            });
+        }
+ 
+        // Azərbaycan dilində sıra sayı: 3 → "3-cü", 302 → "302-ci", 6 → "6-cı"
+        function ordinal(v) {
+            const x = String(v ?? '').trim();
+            if (!/^\d+$/.test(x)) return esc(x);   // köhnə mətn qeydləri olduğu kimi göstərilir
+            const n = parseInt(x, 10);
+            let suffix;
+            if (n % 1000 === 0)      suffix = 'ci';
+            else if (n % 100 === 0)  suffix = 'cü';
+            else if (n % 10 === 0)   suffix = { 1:'cu', 2:'ci', 3:'cu', 4:'cı', 5:'ci', 6:'cı', 7:'ci', 8:'ci', 9:'cı' }[(n / 10) % 10];
+            else                     suffix = { 1:'ci', 2:'ci', 3:'cü', 4:'cü', 5:'ci', 6:'cı', 7:'ci', 8:'ci', 9:'cu' }[n % 10];
+            return `${n}-${suffix}`;
+        }
+ 
+        // "Həll olundu" düyməsi: status dəyişir, tarixçəyə yazılır və problem siyahıdan çıxır
+        async function resolveProblem(id) {
+            try {
+                const p = problemsCache.find(x => x.id === id);
+                const now = Date.now();
+                const updates = {
+                    status: 'Həll edildi', approval: 'approved',
+                    statusHistory: [...(p ? getHistory(p) : []), { status: 'Həll edildi', at: now }]
+                };
+                if (!p || !Number.isFinite(p.resolvedAt)) updates.resolvedAt = now;
+                await window.updateDoc(window.doc(window.db, "problems", id), updates);
+            } catch (err) { console.error(err); }
+        }
+ 
+        function deleteProblem(id) {
+            const p = problemsCache.find(x => x.id === id);
+            deleteTargetId = id;
+            document.getElementById('deleteConfirmTicket').innerText = p?.ticketNo || id;
+            document.getElementById('deleteConfirmModal').classList.remove('hidden');
+        }
+
+        function closeDeleteModal() {
+            deleteTargetId = null;
+            document.getElementById('deleteConfirmModal').classList.add('hidden');
+        }
+
+        async function confirmDeleteProblem() {
+            if (!deleteTargetId) return;
+            const id = deleteTargetId;
+            closeDeleteModal();
+            try {
+                await window.deleteDoc(window.doc(window.db, "problems", id));
+            } catch (err) { console.error(err); }
+        }
+
+        function setAdminFilter(mode) {
+            adminFilter = mode;
+            ['active', 'all', 'closed'].forEach(m => {
+                const btn = document.getElementById(`filter-${m}`);
+                if (!btn) return;
+                btn.className = (m === mode)
+                    ? 'px-3 py-1.5 rounded-lg bg-white text-indigo-700 shadow-sm transition'
+                    : 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition';
+            });
+            renderAdminView();
+        }
+
+        function getSuggestedSteps(p) {
+            if (Array.isArray(p.aiSteps) && p.aiSteps.length) return p.aiSteps;
+            const hz = detectHazards(p.description || '');
+            if (hz.length) return hz[0].steps;
+            if (p.category === 'İT Problemi') {
+                return [
+                    'Cihazın elektrik və şəbəkə kabellərinin qoşulu olduğunu yoxlayın.',
+                    'Sistemi və ya avadanlığı yenidən başladın.',
+                    'Nasazlıq davam edərsə, İT mütəxəssisinin müdaxiləsini gözləyin.'
+                ];
+            }
+            return [
+                'Məkanda təhlükəsizlik riski olub-olmadığını yoxlayın.',
+                'Nasaz avadanlığa özbaşına texniki müdaxilə etməyin.',
+                'Məsul şöbənin əməkdaşını məlumatlandırın.'
+            ];
+        }
+
+        function populateAssigneeSuggestions() {
+            const dl = document.getElementById('assigneeSuggestions');
+            if (!dl) return;
+            const names = [...new Set(problemsCache.map(x => (x.assignee || '').trim()).filter(Boolean))];
+            dl.innerHTML = names.map(n => `<option value="${esc(n)}"></option>`).join('');
+        }
+
+        function onManagePriorityChange() {
+            const prio = document.getElementById('managePriority').value;
+            document.getElementById('managePlanned').value = toLocalInput(defaultDueMs(prio));
+        }
+
+        function onManageAssigneeInput() {
+            const val = document.getElementById('manageAssignee').value.trim();
+            const stEl = document.getElementById('manageStatus');
+            if (val && stEl.value === 'Yeni müraciət') {
+                stEl.value = 'Qəbul edildi';
+            }
+        }
+
+        /* ---------- Admin: mərhələ / məsul / plan ---------- */
+        function openManage(id) {
+            const p = problemsCache.find(x => x.id === id);
+            if (!p) return;
+            manageId = id;
+            populateAssigneeSuggestions();
+
+            document.getElementById('manageTicket').innerText = p.ticketNo || '(nömrəsiz köhnə qeyd)';
+            document.getElementById('manageMeta').innerText = `${p.building || ''} / ${ordinal(p.floor)} mərtəbə / ${ordinal(p.room)} otaq • Göndərən: ${p.senderName || '—'}`;
+            document.getElementById('manageReportsCount').innerText = p.reportsCount || 1;
+            const byLabel = { ai: 'Sİ təklif etdi', user: 'istifadəçi seçdi', admin: 'admin dəyişdi' }[p.priorityBy] || '—';
+            document.getElementById('managePriorityBy').innerText =
+                `Prioritet mənbəyi: ${byLabel}` +
+                (Number(p.repeatCount) > 0 ? ` • Bu məkanda bu kateqoriyada əvvəl ${p.repeatCount} dəfə müraciət olunub` : '');
+            document.getElementById('manageDescription').innerText = (p.description || '') + (p.resolutionNote ? '\n\nŞöbənin həll qeydi: ' + p.resolutionNote : '');
+
+            const steps = getSuggestedSteps(p);
+            document.getElementById('manageAiStepsList').innerHTML = steps.map(s => `<li>${esc(s)}</li>`).join('');
+
+            const prio = p.priority || 'Orta';
+            document.getElementById('managePriority').value = prio;
+            document.getElementById('manageStatus').value = normalizeStatus(p.status);
+            document.getElementById('manageAssignee').value = p.assignee || '';
+            document.getElementById('manageDept').value = p.assignedDept || p.category || 'Texniki Nasazlıq';
+
+            const dueMs = getDue(p) ?? defaultDueMs(prio, p.createdAtMs || Date.now());
+            document.getElementById('managePlanned').value = toLocalInput(dueMs);
+
+            const hist = getHistory(p).length
+                ? getHistory(p)
+                : [{ status: normalizeStatus(p.status), at: p.createdAtMs || Date.now() }];
+            document.getElementById('manageHistoryList').innerHTML = hist.map(h => `
+                <li class="flex items-center justify-between gap-2 text-slate-700 border-b border-slate-200/70 pb-1 last:border-none last:pb-0">
+                    <span class="font-semibold">${esc(normalizeStatus(h.status))}</span>
+                    <span class="text-[11px] text-slate-400">${esc(fmtDT(h.at))}</span>
+                </li>
+            `).join('');
+
+            document.getElementById('manageModal').classList.remove('hidden');
+        }
+
+        function closeManage() {
+            manageId = null;
+            document.getElementById('manageModal').classList.add('hidden');
+        }
+
+        async function saveManage() {
+            const p = problemsCache.find(x => x.id === manageId);
+            if (!p) return closeManage();
+
+            const assignee = document.getElementById('manageAssignee').value.trim();
+            let newStatus = document.getElementById('manageStatus').value;
+            const currentNormStatus = normalizeStatus(p.status);
+
+            // Məsul şəxs təyin ediləndə status avtomatik "Qəbul edildi" olur
+            if (assignee && !(p.assignee || '').trim() && newStatus === 'Yeni müraciət') {
+                newStatus = 'Qəbul edildi';
+            }
+
+            const newPriority = document.getElementById('managePriority').value;
+            const assignedDept = document.getElementById('manageDept').value;
+            const plannedVal = document.getElementById('managePlanned').value;
+            const dueDate = plannedVal ? new Date(plannedVal).getTime() : defaultDueMs(newPriority);
+
+            const updates = {
+                assignee,
+                assignedDept,
+                priority: newPriority,
+                // Prioriteti admin dəyişibsə "admin", əks halda əvvəlki mənbə qalır
+                priorityBy: newPriority !== p.priority ? 'admin' : (p.priorityBy || 'ai'),
+                dueDate
+            };
+
+            if (assignee && !(p.assignee || '').trim()) {
+                updates.assignedAt = Date.now();
+            } else if (!assignee) {
+                updates.assignedAt = null;
+            }
+
+            if (newStatus !== currentNormStatus) {
+                updates.status = newStatus;
+                updates.statusHistory = [...getHistory(p), { status: newStatus, at: Date.now() }];
+                // İlk bağlanma vaxtı qorunur (Həll edildi → Bağlandı keçidində üzərinə yazılmır)
+                if (CLOSED_STATUSES.includes(newStatus) && !Number.isFinite(p.resolvedAt)) {
+                    updates.resolvedAt = Date.now();
+                }
+            }
+
+            try {
+                await window.updateDoc(window.doc(window.db, "problems", p.id), updates);
+                closeManage();
+            } catch (err) {
+                console.error(err);
+                alert("Yadda saxlanarkən xəta baş verdi.");
+            }
+        }
+
+        /* ---------- ANALİTİKA ---------- */
+        const MONTHS_AZ = ['Yan', 'Fev', 'Mar', 'Apr', 'May', 'İyn', 'İyl', 'Avq', 'Sen', 'Okt', 'Noy', 'Dek'];
+        const DEPT_LIST = ['Texniki Nasazlıq', 'İT Problemi', 'Kitabxana', 'İnsan Resursları', 'Digər'];
+        const DEPT_LABEL = {
+            'Texniki Nasazlıq': 'Texniki şöbə', 'İT Problemi': 'İT şöbəsi', 'Kitabxana': 'Kitabxana',
+            'İnsan Resursları': 'İnsan resursları', 'Digər': 'Digər'
+        };
+        const PRIORITY_BAR = { 'Kritik': 'bg-rose-500', 'Yüksək': 'bg-orange-500', 'Orta': 'bg-amber-400', 'Aşağı': 'bg-slate-400' };
+
+        // Problemin həll edildiyi vaxt (resolvedAt, yoxsa tarixçədəki ilk "bağlanma" qeydi)
+        function resolvedAtOf(p) {
+            if (Number.isFinite(p.resolvedAt)) return p.resolvedAt;
+            const h = getHistory(p).filter(x => CLOSED_STATUSES.includes(x.status) && Number.isFinite(x.at));
+            return h.length ? Math.min(...h.map(x => x.at)) : null;
+        }
+
+        // Müddət: dəqiqə, saat və ya gün
+        function fmtDuration(ms) {
+            const mins = Math.max(0, Math.round(ms / 60000));
+            if (mins < 60) return `${mins} dəq`;
+            const hours = Math.floor(mins / 60);
+            if (hours < 24) return `${hours} saat${mins % 60 ? ' ' + (mins % 60) + ' dəq' : ''}`;
+            const days = Math.floor(hours / 24), h = hours % 24;
+            return `${days} gün${h ? ' ' + h + ' saat' : ''}`;
+        }
+
+        function locKey(p) { return `${normLoc(p.building)}|${normLoc(p.floor)}|${normLoc(p.room)}`; }
+        function locLabel(p) { return `${esc(p.building)} / ${ordinal(p.floor)} mərtəbə / ${ordinal(p.room)} otaq`; }
+
+        function analyticsBarRow(label, count, max, colorCls, extra = '') {
+            const pct = max > 0 ? Math.round((count / max) * 100) : 0;
+            return `
+                <div>
+                    <div class="flex items-center justify-between text-xs mb-1 gap-2">
+                        <span class="font-medium text-slate-700 truncate">${label}</span>
+                        <span class="font-bold text-slate-900 whitespace-nowrap">${count}${extra}</span>
+                    </div>
+                    <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+                        <div class="h-full rounded-full ${colorCls}" style="width:${pct}%"></div>
+                    </div>
+                </div>`;
+        }
+
+        function renderAnalytics() {
+            const set = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+            const emptyMsg = '<p class="text-xs text-slate-400">Məlumat yoxdur.</p>';
+
+            /* 1) Orta həll müddəti */
+            const durations = [];
+            const resolved = problemsCache.filter(p => !isActive(p));
+            resolved.forEach(p => {
+                const r = resolvedAtOf(p);
+                if (r && Number.isFinite(p.createdAtMs) && r >= p.createdAtMs) durations.push(r - p.createdAtMs);
+            });
+            if (durations.length) {
+                const avg = durations.reduce((a, b) => a + b, 0) / durations.length;
+                set('an-avgTime', esc(fmtDuration(avg)));
+                set('an-avgTimeNote', `${durations.length} həll olunmuş müraciət əsasında`);
+            } else {
+                set('an-avgTime', '—');
+                set('an-avgTimeNote', 'Hələ həll olunmuş müraciət yoxdur.');
+            }
+
+            /* 2) Vaxtında həll faizi */
+            let measured = 0, onTime = 0;
+            resolved.forEach(p => {
+                const r = resolvedAtOf(p);
+                if (!r) return;
+                const due = getDue(p) ??
+                    (Number.isFinite(p.createdAtMs) ? defaultDueMs(p.priority || 'Orta', p.createdAtMs) : null);
+                if (!due) return;
+                measured++;
+                if (r <= due) onTime++;
+            });
+            const pctOnTime = measured ? Math.round((onTime / measured) * 100) : null;
+            set('an-onTime', pctOnTime === null ? '—' : `${pctOnTime}%`);
+            const bar = document.getElementById('an-onTimeBar');
+            if (bar) bar.style.width = (pctOnTime || 0) + '%';
+            set('an-onTimeNote', measured ? `${measured} müraciətdən ${onTime}-i icra müddətində həll edilib` : 'Hələ həll olunmuş müraciət yoxdur.');
+
+            /* 3) Son 6 ay üzrə sütun diaqramı */
+            const now = new Date();
+            const months = [];
+            for (let i = 5; i >= 0; i--) {
+                const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+                months.push({ y: d.getFullYear(), m: d.getMonth(), count: 0 });
+            }
+            problemsCache.forEach(p => {
+                if (!Number.isFinite(p.createdAtMs)) return;
+                const d = new Date(p.createdAtMs);
+                const slot = months.find(x => x.y === d.getFullYear() && x.m === d.getMonth());
+                if (slot) slot.count++;
+            });
+            const maxM = Math.max(1, ...months.map(x => x.count));
+            const totalM = months.reduce((a, x) => a + x.count, 0);
+            set('an-monthTotal', `${totalM} müraciət`);
+            set('an-monthChart', months.map((x, i) => {
+                const h = Math.round((x.count / maxM) * 120);
+                const isLast = i === months.length - 1;
+                return `
+                    <div class="flex-1 flex flex-col items-center justify-end h-full min-w-0">
+                        <span class="text-xs font-bold text-slate-700 mb-1">${x.count}</span>
+                        <div class="bar-col w-full max-w-[44px] rounded-t-lg ${isLast ? 'bg-indigo-600' : 'bg-indigo-300'}" style="height:${Math.max(x.count ? 4 : 2, h)}px"></div>
+                        <span class="text-[11px] text-slate-500 mt-1.5">${MONTHS_AZ[x.m]}</span>
+                    </div>`;
+            }).join(''));
+
+            /* 4) Şöbələr üzrə bölgü */
+            const deptCount = {};
+            DEPT_LIST.forEach(d => deptCount[d] = 0);
+            problemsCache.forEach(p => {
+                const d = DEPT_LIST.includes(p.assignedDept) ? p.assignedDept
+                        : (DEPT_LIST.includes(p.category) ? p.category : 'Digər');
+                deptCount[d]++;
+            });
+            const maxD = Math.max(1, ...Object.values(deptCount));
+            set('an-byDept', DEPT_LIST.map(d => analyticsBarRow(esc(DEPT_LABEL[d]), deptCount[d], maxD, 'bg-indigo-500')).join(''));
+
+            /* 5) Təcililik üzrə bölgü */
+            const prioCount = { 'Kritik': 0, 'Yüksək': 0, 'Orta': 0, 'Aşağı': 0 };
+            problemsCache.forEach(p => { prioCount[PRIORITY_ORDER[p.priority] !== undefined ? p.priority : 'Orta']++; });
+            const maxP = Math.max(1, ...Object.values(prioCount));
+            set('an-byPriority', Object.keys(prioCount).map(k => analyticsBarRow(esc(k), prioCount[k], maxP, PRIORITY_BAR[k])).join(''));
+
+            /* 6) Ən problemli ilk 5 otaq / bina */
+            const roomMap = new Map(), bldMap = new Map();
+            problemsCache.forEach(p => {
+                const rk = locKey(p);
+                if (!roomMap.has(rk)) roomMap.set(rk, { label: locLabel(p), n: 0 });
+                roomMap.get(rk).n++;
+                const bk = normLoc(p.building);
+                if (!bldMap.has(bk)) bldMap.set(bk, { label: esc((p.building || '—').trim()), n: 0 });
+                bldMap.get(bk).n++;
+            });
+            const top5 = (m) => [...m.values()].sort((a, b) => b.n - a.n).slice(0, 5);
+            const rooms = top5(roomMap), blds = top5(bldMap);
+            set('an-topRooms', rooms.length
+                ? rooms.map(x => analyticsBarRow(x.label, x.n, rooms[0].n, 'bg-rose-500')).join('') : emptyMsg);
+            set('an-topBuildings', blds.length
+                ? blds.map(x => analyticsBarRow(x.label, x.n, blds[0].n, 'bg-orange-500')).join('') : emptyMsg);
+
+            /* 7) Təkrar problemlər: eyni məkan + kateqoriya, 2 və daha çox dəfə */
+            const repMap = new Map();
+            problemsCache.forEach(p => {
+                const k = locKey(p) + '|' + normLoc(p.category);
+                if (!repMap.has(k)) repMap.set(k, { loc: locLabel(p), cat: p.category || '—', n: 0, last: 0 });
+                const g = repMap.get(k);
+                g.n++;
+                if ((p.createdAtMs || 0) > g.last) g.last = p.createdAtMs || 0;
+            });
+            const repeats = [...repMap.values()].filter(x => x.n >= 2).sort((a, b) => b.n - a.n || b.last - a.last);
+            set('an-repeats', repeats.length
+                ? repeats.map(x => `
+                    <div class="py-2.5 flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="font-semibold text-slate-800 truncate">${x.loc}</p>
+                            <p class="text-[11px] text-slate-500">${esc(x.cat)}${x.last ? ' • son müraciət: ' + esc(fmtDT(x.last)) : ''}</p>
+                        </div>
+                        <span class="whitespace-nowrap text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">${x.n} dəfə</span>
+                    </div>`).join('')
+                : '<p class="py-3 text-xs text-slate-400">Təkrar problem aşkarlanmayıb.</p>');
+        }
+
+        /* ---------- Admin cədvəli ---------- */
+        function renderAdminView() {
+            const activeCriticalCount = problemsCache.filter(p => isActive(p) && p.priority === 'Kritik').length;
+            const overdueCount = problemsCache.filter(isOverdue).length;
+
+            // Brauzer başlığında kritik sayğac
+            document.title = activeCriticalCount > 0
+                ? `(${activeCriticalCount} Kritik) ${BASE_TITLE}`
+                : BASE_TITLE;
+
+            if (!document.getElementById('adminTableBody') || !isAdminIn()) return;
+ 
+            document.getElementById('stat-total').innerText = problemsCache.length;
+            document.getElementById('stat-open').innerText = problemsCache.filter(isActive).length;
+            document.getElementById('stat-resolved').innerText = problemsCache.filter(p => !isActive(p)).length;
+            document.getElementById('stat-critical').innerText = activeCriticalCount;
+            document.getElementById('stat-overdue').innerText = overdueCount;
+
+            renderApprovals();
+            // Analitika bölməsi
+            renderAnalytics();
+
+            // Panelin yuxarısında yanıb-sönən qırmızı xəbərdarlıq
+            const banner = document.getElementById('adminCriticalBanner');
+            if (banner) {
+                if (activeCriticalCount > 0) {
+                    document.getElementById('bannerCriticalCount').innerText = activeCriticalCount;
+                    banner.classList.remove('hidden');
+                } else {
+                    banner.classList.add('hidden');
+                }
+            }
+
+            // Filtr
+            let list = problemsCache.slice();
+            if (adminFilter === 'active') list = list.filter(isActive);
+            else if (adminFilter === 'closed') list = list.filter(p => !isActive(p));
+
+            // Sıralama: əvvəl təcililik (Kritik → Aşağı), sonra köhnədən yeniyə
+            list.sort((a, b) => {
+                const pa = PRIORITY_ORDER[a.priority] ?? 2;
+                const pb = PRIORITY_ORDER[b.priority] ?? 2;
+                if (pa !== pb) return pa - pb;
+                return (a.createdAtMs || 0) - (b.createdAtMs || 0);
+            });
+ 
+            const tbody = document.getElementById('adminTableBody');
+            if (list.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-xs text-slate-400">Bu filtr üzrə müraciət yoxdur.</td></tr>`;
+                return;
+            }
+ 
+            tbody.innerHTML = list.map(p => `
+                <tr class="hover:bg-slate-50/80 transition ${isActive(p) && p.priority === 'Kritik' ? 'bg-rose-50/60' : ''}">
+                    <td class="p-4 font-mono text-xs font-semibold text-indigo-700 whitespace-nowrap">${esc(p.ticketNo || '—')}</td>
+                    <td class="p-4">
+                        <p class="font-bold text-slate-900 whitespace-nowrap">${esc(p.building)} / ${ordinal(p.floor)} mərtəbə / ${ordinal(p.room)} otaq</p>
+                    </td>
+                    <td class="p-4 text-slate-700">${esc(p.senderName)}</td>
+                    <td class="p-4 text-slate-600 max-w-xs truncate" title="${esc(p.description)}">${esc(p.description)}</td>
+                    <td class="p-4">
+                        <span class="text-xs font-medium text-slate-800">${esc(p.category)}</span>
+                        <div class="mt-1 flex items-center gap-1">${priorityBadge(p)}</div>
+                    </td>
+                    <td class="p-4">
+                        <div class="flex flex-col items-start gap-1">${statusBadge(p)}${overdueBadge(p)}${approvalBadge(p)}</div>
+                    </td>
+                    <td class="p-4 text-xs text-slate-600 whitespace-nowrap">
+                        <p class="font-medium">${p.assignee ? esc(p.assignee) : '<span class="text-slate-400 font-normal">Təyin edilməyib</span>'}</p>
+                        ${p.assignedDept ? `<p class="text-[11px] text-slate-400">${esc(p.assignedDept)}</p>` : ''}
+                        <p class="${isOverdue(p) ? 'text-rose-600 font-semibold' : 'text-slate-500'}">${getDue(p) !== null ? esc(fmtDT(getDue(p))) : '<span class="text-slate-400">Plan yoxdur</span>'}</p>
+                    </td>
+                    <td class="p-4 text-right whitespace-nowrap">
+                        <button onclick="openManage('${esc(p.id)}')" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold px-2.5 py-1.5 rounded-lg transition mr-1" title="Detal və təyinat">
+                            <i class="fa-solid fa-pen-to-square mr-1"></i> İdarə et
+                        </button>
+                        ${isActive(p) ? `
+                        <button onclick="resolveProblem('${esc(p.id)}')" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold px-2.5 py-1.5 rounded-lg transition mr-1">
+                            <i class="fa-solid fa-check mr-1"></i> Həll olundu
+                        </button>` : ''}
+                        <button onclick="deleteProblem('${esc(p.id)}')" class="text-rose-500 hover:text-rose-700 text-xs px-2 py-1.5 rounded transition" title="Sil"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        /* ---------- Müraciətin izlənməsi ---------- */
+        function findTicket(no) {
+            return problemsCache.find(p => (p.ticketNo || p.id) === no) || localTickets[no] || null;
+        }
+
+        function showTrackError(msg) {
+            const box = document.getElementById('trackError');
+            document.getElementById('trackErrorText').innerText = msg;
+            box.classList.remove('hidden');
+        }
+        function hideTrackError() {
+            document.getElementById('trackError').classList.add('hidden');
+        }
+
+        function trackSearch(e) {
+            e.preventDefault();
+            const no = document.getElementById('trackInput').value.trim().toUpperCase();
+            if (!no) { trackedNo = null; renderTracking(); return showTrackError('Müraciət nömrəsini daxil edin.'); }
+            if (!/^CF-\d{4}-\d{4}$/.test(no)) {
+                trackedNo = null; renderTracking();
+                return showTrackError('Nömrə formatı düzgün deyil. Nümunə: CF-2611-0001');
+            }
+            if (!findTicket(no)) {
+                trackedNo = null; renderTracking();
+                return showTrackError(cacheLoaded ? 'Bu nömrə ilə müraciət tapılmadı.' : 'Məlumatlar yüklənir, bir az sonra yenidən cəhd edin.');
+            }
+            openTracking(no, false);
+        }
+
+        function openTracking(no, scroll = true) {
+            trackedNo = no;
+            const input = document.getElementById('trackInput');
+            if (input) input.value = no;
+            hideTrackError();
+            renderTracking();
+            if (scroll) {
+                const card = document.getElementById('trackCard');
+                if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+
+        function renderTracking() {
+            const box = document.getElementById('trackResult');
+            if (!box) return;
+            if (!trackedNo) { box.innerHTML = ''; return; }
+
+            const p = findTicket(trackedNo);
+            if (!p) {
+                box.innerHTML = cacheLoaded
+                    ? '<p class="text-xs text-slate-400">Bu müraciət artıq mövcud deyil.</p>'
+                    : '<p class="text-xs text-slate-400">Yüklənir...</p>';
+                return;
+            }
+
+            const cur = stageIndex(p.status);
+            const due = getDue(p);
+            const overdue = isOverdue(p);
+
+            const steps = STAGES.map((st, i) => {
+                const done = i < cur || (i === cur && i === STAGES.length - 1);
+                const isCur = i === cur && !done;
+                const time = stageTime(p, st, i);
+                const dot = done
+                    ? '<span class="w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center text-[11px]"><i class="fa-solid fa-check"></i></span>'
+                    : isCur
+                        ? '<span class="w-6 h-6 rounded-full bg-indigo-600 pulse-dot flex items-center justify-center"><span class="w-2 h-2 rounded-full bg-white"></span></span>'
+                        : '<span class="w-6 h-6 rounded-full bg-slate-200 border border-slate-300"></span>';
+                const line = i < STAGES.length - 1
+                    ? `<span class="flex-1 w-0.5 my-1 ${i < cur ? 'bg-emerald-400' : 'bg-slate-200'}"></span>` : '';
+                return `
+                    <li class="flex gap-3">
+                        <div class="flex flex-col items-center">${dot}${line}</div>
+                        <div class="pb-4 min-w-0">
+                            <p class="text-sm ${isCur ? 'font-bold text-indigo-700' : done ? 'font-semibold text-slate-800' : 'text-slate-400'}">${esc(STAGE_LABELS[i])}${isCur ? ' <span class="text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 px-1.5 py-0.5 rounded ml-1">Cari mərhələ</span>' : ''}</p>
+                            <p class="text-[11px] ${time ? 'text-slate-500' : 'text-slate-300'}">${time ? esc(time) : (done ? 'Mərhələ keçilib' : (isCur ? 'Hazırda bu mərhələdədir' : 'Hələ çatılmayıb'))}</p>
+                        </div>
+                    </li>`;
+            }).join('');
+
+            box.innerHTML = `
+                <div class="border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="font-mono text-sm font-bold text-indigo-700">${esc(p.ticketNo || p.id)}</span>
+                        <div class="flex items-center gap-1.5">${priorityBadge(p)}${statusBadge(p)}</div>
+                    </div>
+                    <div class="text-xs text-slate-600 space-y-1">
+                        <p><i class="fa-solid fa-location-dot text-slate-400 mr-1.5"></i>${esc(p.building)} / ${ordinal(p.floor)} mərtəbə / ${ordinal(p.room)} otaq</p>
+                        <p class="text-slate-700">${esc(p.description)}</p>
+                    </div>
+                    ${overdue ? `
+                    <div class="bg-rose-50 border border-rose-200 text-rose-700 text-xs p-3 rounded-xl flex items-center gap-2">
+                        <i class="fa-solid fa-clock"></i>
+                        <span><strong>Gecikir:</strong> planlaşdırılan vaxt ${esc(lateText(due))} əvvəl keçib.</span>
+                    </div>` : ''}
+                    <div class="text-xs bg-indigo-50 border border-indigo-100 text-indigo-900 rounded-xl p-3 space-y-1">
+                        <p><i class="fa-solid fa-building-user mr-1.5"></i>Yönləndirilən şöbə: <strong>${esc(DEPT_LABEL[p.assignedDept || p.category] || p.assignedDept || p.category || '—')}</strong></p>
+                        ${p.approval === 'pending' ? '<p><i class="fa-solid fa-hourglass-half mr-1.5"></i>Şöbə problemi həll etdi, admin yoxlayır.</p>' : ''}
+                        ${p.approval === 'returned' ? '<p class="text-orange-700"><i class="fa-solid fa-rotate-left mr-1.5"></i>Həll admin tərəfindən geri qaytarıldı, iş davam edir.</p>' : ''}
+                        ${p.resolutionNote ? `<p class="text-slate-700">Görülən iş: ${esc(p.resolutionNote)}</p>` : ''}
+                    </div>
+                    <ol>${steps}</ol>
+                    <button type="button" onclick="copyTrackLink('${esc(p.ticketNo || p.id)}')" class="text-[11px] text-indigo-600 hover:underline"><i class="fa-regular fa-copy mr-1"></i>Bu müraciətin linkini kopyala</button>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs border-t border-slate-100 pt-3">
+                        <div class="bg-slate-50 rounded-xl p-3">
+                            <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Məsul əməkdaş</p>
+                            <p class="text-slate-800 font-medium mt-0.5">${p.assignee ? esc(p.assignee) : '<span class="text-slate-400 font-normal">Hələ təyin edilməyib</span>'}</p>
+                            ${p.assignedDept ? `<p class="text-[11px] text-slate-500">${esc(p.assignedDept)}</p>` : ''}
+                        </div>
+                        <div class="bg-slate-50 rounded-xl p-3">
+                            <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Planlaşdırılan icra</p>
+                            <p class="${overdue ? 'text-rose-600' : 'text-slate-800'} font-medium mt-0.5">${due !== null ? esc(fmtDT(due)) : '<span class="text-slate-400 font-normal">Plan yoxdur</span>'}</p>
+                        </div>
+                    </div>
+                </div>`;
+        }
+
+        /* ---------- Mənim müraciətlərim ---------- */
+        function renderMyList() {
+            const box = document.getElementById('myList');
+            if (!box) return;
+            const mine = getMine();
+            if (!mine.length) {
+                box.innerHTML = '<p class="text-xs text-slate-400">Hələ müraciətiniz yoxdur.</p>';
+                return;
+            }
+            box.innerHTML = mine.map(no => {
+                const p = findTicket(no);
+                if (!p) {
+                    return `
+                        <div class="flex items-center justify-between gap-3 border border-slate-200 rounded-xl p-3 text-xs bg-slate-50">
+                            <span class="font-mono font-bold text-slate-400">${esc(no)}</span>
+                            <span class="text-slate-400">${cacheLoaded ? 'Mövcud deyil' : 'Yüklənir...'}</span>
+                        </div>`;
+                }
+                return `
+                    <button type="button" onclick="openTracking('${esc(no)}', true)"
+                            class="w-full text-left flex items-center justify-between gap-3 border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40 rounded-xl p-3 transition">
+                        <div class="min-w-0">
+                            <p class="font-mono text-xs font-bold text-indigo-700">${esc(no)}</p>
+                            <p class="text-xs text-slate-600 truncate">${esc(p.description)}</p>
+                        </div>
+                        <div class="flex flex-col items-end gap-1 shrink-0">${statusBadge(p)}${overdueBadge(p)}</div>
+                    </button>`;
+            }).join('');
+        }
+
+
+        /* ================= ŞÖBƏ SƏHİFƏLƏRİ + TƏSDİQ + NÖMRƏSİZ TAPMA ================= */
+        // Hər şöbənin giriş kodu. Təqdimatdan əvvəl dəyişin.
+        const DEPTS = [
+            { key: 'Texniki Nasazlıq', icon: 'fa-screwdriver-wrench', code: 'TEXNIKI-2026' },
+            { key: 'İT Problemi',      icon: 'fa-computer',           code: 'IT-2026' },
+            { key: 'Kitabxana',        icon: 'fa-book',               code: 'KITABXANA-2026' },
+            { key: 'İnsan Resursları', icon: 'fa-users',              code: 'IR-2026' },
+            { key: 'Digər',            icon: 'fa-ellipsis',           code: 'DIGER-2026' }
+        ];
+        let currentDept = null;
+        const byId = (id) => document.getElementById(id);
+        const isAdminIn = () => { const u = window.auth && window.auth.currentUser; return !!(u && !u.isAnonymous); };
+        const deptTickets = (key) => problemsCache.filter(p => (p.assignedDept || p.category) === key);
+        const deptOpen = (key) => isAdminIn() || sessionStorage.getItem('cf_dept_' + key) === '1';
+
+        function approvalBadge(p) {
+            if (p.autoApproved && p.approval === 'approved') return '<span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-md border bg-slate-100 text-slate-600 border-slate-200">Avtomatik təsdiqlənib</span>';
+            if (p.approval === 'pending') return '<span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-md border bg-amber-50 text-amber-700 border-amber-200">Admin təsdiqi gözləyir</span>';
+            if (p.approval === 'returned') return '<span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-md border bg-orange-50 text-orange-700 border-orange-200">Şöbəyə qaytarıldı</span>';
+            return '';
+        }
+
+        function openDept(i) { currentDept = i; renderDeptView(); }
+        function closeDept() { currentDept = null; renderDeptView(); }
+        function unlockDept(i) {
+            const d = DEPTS[i];
+            if (byId('deptCode').value.trim() !== d.code) { byId('deptCodeErr').classList.remove('hidden'); return; }
+            sessionStorage.setItem('cf_dept_' + d.key, '1');
+            renderDeptView();
+        }
+
+        /* ---- Admin 2 saat ərzində cavab verməsə həll avtomatik təsdiqlənir ---- */
+        const AUTO_APPROVE_MS = 2 * 60 * 60 * 1000;
+        const approvalDue = (p) => Number.isFinite(p.approvalDueAt) ? p.approvalDueAt : (Number.isFinite(p.resolvedAt) ? p.resolvedAt + AUTO_APPROVE_MS : null);
+        function spanText(ms) {
+            const a = Math.abs(ms), d = Math.floor(a / 864e5), h = Math.floor((a % 864e5) / 36e5), m = Math.floor((a % 36e5) / 6e4);
+            return d ? `${d} gün ${h} saat` : (h ? `${h} saat ${m} dəq` : `${m} dəq`);
+        }
+        let sweeping = false;
+        async function autoApproveSweep() {
+            if (sweeping || !window.db || !cacheLoaded) return;
+            const due = problemsCache.filter(p => p.approval === 'pending' && approvalDue(p) !== null && Date.now() >= approvalDue(p));
+            if (!due.length) return;
+            sweeping = true;
+            for (const p of due) {
+                try {
+                    await window.runTransaction(window.db, async (tx) => {
+                        const ref = window.doc(window.db, 'problems', p.id);
+                        const snap = await tx.get(ref);
+                        if (!snap.exists() || snap.data().approval !== 'pending') return;   // admin artıq cavab verib
+                        const now = Date.now();
+                        tx.update(ref, { status: 'Bağlandı', approval: 'approved', autoApproved: true, approvedAt: now,
+                                         statusHistory: [...getHistory(snap.data()), { status: 'Bağlandı', at: now }] });
+                    });
+                } catch (err) { console.error(err); }
+            }
+            sweeping = false;
+        }
+        setInterval(autoApproveSweep, 30000);
+        setInterval(() => { if (byId('approvalBox')) renderApprovals(); }, 60000);
+
+        const deptVisible = (p) => isActive(p) || p.approval === 'pending';
+        const deptDone = (p) => p.approval === 'pending';
+
+        function dueInfo(p) {
+            const due = getDue(p);
+            if (due === null) return { t: 'Son tarix təyin edilməyib', c: 'text-slate-400' };
+            const diff = due - Date.now(), a = Math.abs(diff);
+            const d = Math.floor(a / 864e5), h = Math.floor((a % 864e5) / 36e5), m = Math.floor((a % 36e5) / 6e4);
+            const s = d ? `${d} gün ${h} saat` : (h ? `${h} saat ${m} dəq` : `${m} dəq`);
+            if (diff < 0) return { t: `Son tarix: ${fmtDT(due)} · ${s} gecikir`, c: 'text-rose-600 font-semibold' };
+            return { t: `Son tarix: ${fmtDT(due)} · ${s} qalıb`, c: diff < 864e5 ? 'text-amber-600 font-semibold' : 'text-slate-600' };
+        }
+
+        function deptCard(p) {
+            const id = esc(p.id), no = esc(p.ticketNo || p.id), done = deptDone(p);
+            const crit = p.priority === 'Kritik', late = isOverdue(p), due = dueInfo(p);
+            const tone = done ? 'bg-slate-50 border-slate-200 opacity-60'
+                : crit ? 'bg-rose-50 border-rose-300 border-l-4 border-l-rose-600'
+                : late ? 'bg-white border-amber-300 border-l-4 border-l-amber-500'
+                : 'bg-white border-slate-200 border-l-4 border-l-indigo-500';
+            const badges = (crit && !done)
+                ? '<span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2 py-0.5 rounded-md bg-rose-600 text-white"><span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>KRİTİK</span>'
+                : priorityBadge(p);
+            const steps = getSuggestedSteps(p).map(s => `<li>${esc(s)}</li>`).join('');
+            const ad = approvalDue(p), leftTxt = (ad !== null) ? (ad - Date.now() > 0 ? spanText(ad - Date.now()) + ' qalıb' : 'bu an') : '';
+            const body = done
+                ? `<div class="flex items-center justify-between gap-2 pt-1">
+                        <p class="text-slate-600"><i class="fa-solid fa-check mr-1 text-emerald-600"></i>Həll olundu${p.resolutionNote ? ': ' + esc(p.resolutionNote) : ''}. Admin təsdiqi gözlənilir${leftTxt ? ' · avtomatik təsdiq: ' + leftTxt : ''}.</p>
+                        <button onclick="deptUndo('${id}')" class="shrink-0 border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold px-3 py-1.5 rounded-lg">Geri al</button></div>`
+                : `<details><summary class="cursor-pointer text-indigo-700 font-semibold">Tövsiyə olunan addımlar</summary><ol class="list-decimal pl-5 mt-1 text-slate-600 space-y-0.5">${steps}</ol></details>
+                    <div class="flex flex-col sm:flex-row gap-2 pt-1">
+                        <input id="dp-note-${id}" placeholder="Görülən iş (ixtiyari)" class="flex-1 bg-white border border-slate-300 rounded-lg px-3 py-2">
+                        <button onclick="deptResolve('${id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2 rounded-lg"><i class="fa-solid fa-check mr-1.5"></i>Həll olundu</button></div>`;
+            return `<div data-t="${no}" class="rounded-2xl border p-4 space-y-2 text-xs shadow-sm ${tone}">
+                <div class="flex flex-wrap items-center gap-2"><span class="font-mono font-bold text-sm text-indigo-700">${no}</span>${badges}${(late && !done) ? overdueBadge(p) : ''}</div>
+                <p class="text-sm font-semibold text-slate-900">${esc(p.building)} / ${ordinal(p.floor)} mərtəbə / ${ordinal(p.room)} otaq</p>
+                <p class="text-[13px] text-slate-700">${esc(p.description)}</p>
+                ${done ? '' : `<p class="${due.c}"><i class="fa-regular fa-calendar mr-1.5"></i>${due.t}</p>`}
+                ${(p.approval === 'returned' && p.returnNote) ? `<p class="bg-orange-50 border border-orange-200 text-orange-800 rounded-lg p-2"><i class="fa-solid fa-rotate-left mr-1"></i>Admin geri qaytardı: ${esc(p.returnNote)}</p>` : ''}
+                ${body}</div>`;
+        }
+
+        function renderDeptView() {
+            const pick = byId('deptPicker'), page = byId('deptPage');
+            if (!pick) return;
+            const ae = document.activeElement;
+            if (page.contains(ae) && ae.matches('input,textarea,select')) return;   // yazarkən silinməsin
+
+            if (currentDept === null) {
+                page.classList.add('hidden'); pick.classList.remove('hidden');
+                pick.innerHTML = DEPTS.map((d, i) => {
+                    const todo = deptTickets(d.key).filter(p => deptVisible(p) && !deptDone(p));
+                    const crit = todo.filter(p => p.priority === 'Kritik').length, late = todo.filter(isOverdue).length;
+                    return `<button onclick="openDept(${i})" class="bg-white border border-slate-200 hover:border-indigo-300 hover:shadow-md rounded-2xl p-5 text-left shadow-sm transition">
+                        <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-3"><i class="fa-solid ${d.icon}"></i></div>
+                        <p class="text-sm font-bold text-slate-900">${esc(DEPT_LABEL[d.key])}</p>
+                        <p class="text-xs text-slate-500 mt-1">${todo.length} iş gözləyir</p>
+                        <div class="flex gap-1.5 mt-2 min-h-[20px]">${crit ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-rose-600 text-white">${crit} kritik</span>` : ''}${late ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-amber-100 text-amber-800">${late} gecikir</span>` : ''}</div></button>`;
+                }).join('');
+                return;
+            }
+            const d = DEPTS[currentDept];
+            pick.classList.add('hidden'); page.classList.remove('hidden');
+            const back = `<button onclick="closeDept()" class="text-xs text-indigo-600 hover:underline mb-3"><i class="fa-solid fa-arrow-left mr-1"></i>Bütün şöbələr</button>`;
+            if (!deptOpen(d.key)) {
+                page.innerHTML = back + `<div class="max-w-sm mx-auto bg-white border border-slate-200 rounded-2xl p-6 space-y-3">
+                    <h2 class="text-base font-bold text-slate-900">${esc(DEPT_LABEL[d.key])} səhifəsi</h2>
+                    <p class="text-xs text-slate-500">Şöbə kodunu yazın.</p>
+                    <p id="deptCodeErr" class="hidden text-xs text-rose-600">Kod yanlışdır.</p>
+                    <input type="password" id="deptCode" onkeydown="if(event.key==='Enter')unlockDept(${currentDept})" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm">
+                    <button onclick="unlockDept(${currentDept})" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium py-2.5 rounded-xl">Daxil ol</button></div>`;
+                return;
+            }
+            const all = deptTickets(d.key).filter(deptVisible);
+            const todo = all.filter(p => !deptDone(p)).sort((a, b) =>
+                ((b.priority === 'Kritik') - (a.priority === 'Kritik')) || (isOverdue(b) - isOverdue(a)) || ((getDue(a) ?? Infinity) - (getDue(b) ?? Infinity)));
+            const done = all.filter(deptDone);
+            const crit = todo.filter(p => p.priority === 'Kritik').length, late = todo.filter(isOverdue).length;
+            const box = (n, l, c) => `<div class="bg-white border border-slate-200 rounded-xl p-3 text-center"><p class="text-xl font-bold ${c}">${n}</p><p class="text-[11px] text-slate-500">${l}</p></div>`;
+            page.innerHTML = back + `<div class="flex items-center gap-3 mb-4">
+                    <div class="w-11 h-11 rounded-xl bg-indigo-600 text-white flex items-center justify-center"><i class="fa-solid ${d.icon}"></i></div>
+                    <div><h2 class="text-lg font-bold text-slate-900">${esc(DEPT_LABEL[d.key])}</h2><p class="text-xs text-slate-500">Problemi həll edin, "Həll olundu" düyməsinə basın. Admin təsdiqləyəndən sonra siyahıdan çıxır.</p></div></div>
+                <div class="grid grid-cols-4 gap-2 mb-4">${box(todo.length, 'Görüləcək', 'text-slate-900')}${box(crit, 'Kritik', 'text-rose-600')}${box(late, 'Gecikir', 'text-amber-600')}${box(done.length, 'Təsdiq gözləyir', 'text-emerald-600')}</div>
+                <div class="space-y-3">${todo.map(deptCard).join('') || '<p class="text-center text-sm text-slate-400 py-8">Hazırda görüləcək iş yoxdur.</p>'}</div>
+                ${done.length ? `<h3 class="text-xs font-bold text-slate-500 uppercase mt-6 mb-2">Həll olundu, admin təsdiqi gözlənilir</h3><div class="space-y-2">${done.map(deptCard).join('')}</div>` : ''}`;
+        }
+
+        // Şöbə: problemi həll etdi, admin təsdiqinə göndərilir
+        async function deptResolve(id) {
+            const p = problemsCache.find(x => x.id === id); if (!p) return;
+            const now = Date.now(), note = (byId('dp-note-' + id).value || '').trim();
+            const u = { status: 'Həll edildi', approval: 'pending', resolutionNote: note, resolvedAt: now, approvedAt: null, approvalDueAt: now + AUTO_APPROVE_MS, autoApproved: false,
+                        statusHistory: [...getHistory(p), { status: 'Həll edildi', at: now }] };
+            try { await window.updateDoc(window.doc(window.db, 'problems', id), u); }
+            catch (err) { console.error(err); alert('Yadda saxlanarkən xəta baş verdi: ' + (err.code || err.message)); }
+        }
+
+        // Admin təsdiqləməyibsə, şöbə səhvən basdığı həlli geri ala bilər
+        async function deptUndo(id) {
+            const p = problemsCache.find(x => x.id === id); if (!p || p.approval !== 'pending') return;
+            const now = Date.now(), st = 'Həll prosesi gedir';
+            const u = { status: st, approval: null, resolutionNote: '', resolvedAt: null, approvalDueAt: null, statusHistory: [...getHistory(p), { status: st, at: now }] };
+            try { await window.updateDoc(window.doc(window.db, 'problems', id), u); }
+            catch (err) { console.error(err); alert('Xəta: ' + (err.code || err.message)); }
+        }
+        setInterval(() => { if (typeof currentDept !== 'undefined' && currentDept !== null) renderDeptView(); }, 60000);
+
+        // Admin: təsdiq gözləyənlər
+        function renderApprovals() {
+            const box = byId('approvalBox'); if (!box) return;
+            const list = problemsCache.filter(p => p.approval === 'pending');
+            box.classList.toggle('hidden', !list.length);
+            byId('approvalCount').innerText = list.length;
+            byId('approvalList').innerHTML = list.map(p => `<div class="bg-white border border-amber-200 rounded-xl p-3 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="min-w-0"><p><span class="font-mono font-bold text-indigo-700">${esc(p.ticketNo || p.id)}</span> • ${esc(DEPT_LABEL[p.assignedDept || p.category] || '')}${p.assignee ? ' • ' + esc(p.assignee) : ''}</p>
+                    <p class="text-slate-600 truncate">${esc(p.resolutionNote || '')}</p>${approvalDue(p) !== null ? `<p class="text-amber-700"><i class="fa-regular fa-clock mr-1"></i>Avtomatik təsdiq: ${approvalDue(p) - Date.now() > 0 ? spanText(approvalDue(p) - Date.now()) + ' sonra' : 'bu an'}</p>` : ''}</div>
+                <div class="flex gap-1.5 shrink-0">
+                    <button onclick="openManage('${esc(p.id)}')" class="border border-indigo-200 bg-indigo-50 text-indigo-700 font-semibold px-2.5 py-1.5 rounded-lg">Yoxla</button>
+                    <button onclick="adminApprove('${esc(p.id)}', false)" class="border border-orange-200 bg-orange-50 text-orange-700 font-semibold px-2.5 py-1.5 rounded-lg">Geri qaytar</button>
+                    <button onclick="adminApprove('${esc(p.id)}', true)" class="bg-emerald-600 text-white font-semibold px-2.5 py-1.5 rounded-lg">Təsdiqlə</button></div></div>`).join('');
+        }
+
+        async function adminApprove(id, ok) {
+            const p = problemsCache.find(x => x.id === id); if (!p) return;
+            const now = Date.now(); const st = ok ? 'Bağlandı' : 'Həll prosesi gedir';
+            const u = { status: st, approval: ok ? 'approved' : 'returned', autoApproved: false, approvalDueAt: null, statusHistory: [...getHistory(p), { status: st, at: now }] };
+            if (ok) u.approvedAt = now;
+            else { u.returnNote = (prompt('Səbəb (şöbəyə göstəriləcək):') || '').trim(); u.resolvedAt = null; }
+            try { await window.updateDoc(window.doc(window.db, 'problems', id), u); } catch (err) { console.error(err); alert('Xəta: ' + (err.code || err.message)); }
+        }
+
+        // Nömrəsiz tapma: əlaqə + ad
+        function normContact(v) {
+            v = String(v || '').trim();
+            return v.includes('@') ? v.toLowerCase() : v.replace(/\D/g, '').slice(-9);
+        }
+        async function hashContact(v) {
+            const s = 'campusfix:' + normContact(v);
+            try {
+                const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+                return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+            } catch { return s; }
+        }
+        async function lookupMine(e) {
+            e.preventDefault();
+            const msg = byId('lkMsg'), c = byId('lkContact').value, n = norm(byId('lkName').value);
+            if (!c.trim() || !n) { msg.textContent = 'Əlaqə və adı daxil edin.'; return; }
+            if (!cacheLoaded) { msg.textContent = 'Məlumatlar yüklənir, bir az sonra yenidən cəhd edin.'; return; }
+            const h = await hashContact(c);
+            const found = problemsCache.filter(p => p.contactHash === h && norm(p.senderName) === n);
+            found.forEach(p => addMine(p.ticketNo || p.id));
+            renderMyList();
+            msg.textContent = found.length
+                ? `${found.length} müraciət tapıldı və "Mənim müraciətlərim" siyahısına əlavə edildi.`
+                : 'Uyğun müraciət tapılmadı. Göndərərkən yazdığınız əlaqə və adı eyni yazın.';
+        }
+
+        // Link ilə açma: sayt.html#CF-2611-0001
+        let hashHandled = false;
+        function autoOpenFromHash() {
+            if (hashHandled || PAGE !== 'user') return;
+            const no = decodeURIComponent(location.hash.slice(1)).toUpperCase();
+            if (!/^CF-\d{4}-\d{4}$/.test(no)) { hashHandled = true; return; }
+            if (findTicket(no)) { hashHandled = true; openTracking(no, true); }
+        }
+        function copyTrackLink(no) {
+            const url = location.origin + location.pathname + '#' + no;
+            (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => showSuccess('Link kopyalandı. İstənilən kompüterdə açıb vəziyyətə baxa bilərsiniz.')).catch(() => prompt('Linki kopyalayın:', url));
+        }
+
+
+        /* ================= PROBLEM KATALOQU (şöbəyə görə hazır siyahı) ================= */
+        const MANUAL_OPT = '__manual';
+        const PROBLEM_CATALOG = {
+            'Texniki Nasazlıq': ['Proyektor işləmir', 'İşıq yanmır', 'Kondisioner və ya qızdırıcı işləmir', 'Kran və ya borudan su axır', 'Elektrik yuvası (rozetka) işləmir', 'Qapı və ya pəncərə nasazdır', 'Stul, masa və ya mebel sınıb', 'Lift işləmir', 'Tualet nasazdır'],
+            'İT Problemi': ['İnternet və ya Wi-Fi işləmir', 'Kompüter açılmır', 'Printer işləmir', 'Proyektor kompüterə qoşulmur', 'Sistemə və ya şəxsi kabinetə daxil ola bilmirəm', 'Portal və ya elektron jurnal açılmır', 'Proqram quraşdırılması lazımdır', 'Ekran, klaviatura və ya siçan nasazdır'],
+            'Kitabxana': ['Axtardığım kitab tapılmır', 'Kitabın qaytarma müddətini uzatmaq istəyirəm', 'Elektron kitabxanaya giriş olmur', 'Kitab zədələnib', 'Oxu zalında işıq və ya yer problemi var', 'Skaner və ya ksero aparatı işləmir'],
+            'İnsan Resursları': ['Arayış və ya sənəd lazımdır', 'Məzuniyyət məsələsi', 'Əmək haqqı ilə bağlı sual', 'İş qrafiki ilə bağlı problem', 'Əməkdaşlar arasında münaqişə', 'Vəzifə və ya ştat dəyişikliyi'],
+            'Digər': ['Təmizlik problemi', 'Giriş və ya dayanacaq icazəsi', 'Şübhəli hal (təhlükəsizlik)', 'Yanğınsöndürən avadanlıq problemi', 'İtmiş və ya tapılmış əşya', 'Səs-küy problemi']
+        };
+        let catManual = false;   // istifadəçi şöbəni özü seçibsə, Sİ onu dəyişmir
+        let pickedText = null;   // siyahıdan seçilmiş problem mətni
+
+        function fillProblemOptions() {
+            const sel = document.getElementById('problemPick');
+            if (!sel) return;
+            const list = PROBLEM_CATALOG[document.getElementById('category').value];
+            if (!list) { sel.innerHTML = '<option value="">Əvvəlcə şöbəni seçin</option>'; sel.disabled = true; return; }
+            sel.disabled = false;
+            sel.innerHTML = '<option value="">Problemi seçin…</option>' +
+                list.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('') +
+                `<option value="${MANUAL_OPT}">Siyahıda yoxdur, özüm yazacağam</option>`;
+        }
+
+        function onCategoryChange() {
+            const d = document.getElementById('description');
+            catManual = !!document.getElementById('category').value;
+            if (pickedText && d.value === pickedText) { d.value = ''; aiAnalyzeLive(''); }
+            pickedText = null;
+            fillProblemOptions();
+            runDuplicateCheck();
+        }
+
+        function onProblemPick() {
+            const v = document.getElementById('problemPick').value;
+            const d = document.getElementById('description');
+            if (!v) return;
+            if (v === MANUAL_OPT) { if (pickedText && d.value === pickedText) d.value = ''; pickedText = null; d.focus(); }
+            else { d.value = v; pickedText = v; }
+            aiAnalyzeLive(d.value);
+            runDuplicateCheck();
+        }
+        fillProblemOptions();
+
+        // "Gecikir" qeydi vaxt keçdikcə öz-özünə görünsün deyə hər dəqiqə yenilənir
+        setInterval(() => { renderTracking(); renderMyList(); renderAdminView(); }, 60000);
+        renderMyList();
+        renderNotifications();
+    
+    </script>
+    <!-- Firebase -->
+    <script type="module">
+        const firebaseConfig = {
+            apiKey: "AIzaSyDvPV3aG3tc1lH4V33EAmLjPr4dUS_PD-Y",
+            authDomain: "ticket-10fa6.firebaseapp.com",
+            projectId: "ticket-10fa6",
+            storageBucket: "ticket-10fa6.firebasestorage.app",
+            messagingSenderId: "310989798196",
+            appId: "1:310989798196:web:580c428443562bf23b0361",
+            measurementId: "G-JE46D18W20"
+        };
+
+        // Firebase modulları yalnız gstatic-dən yüklənir (ehtiyat CDN-lər firestore xətası yaradırdı)
+        const FB_URL = (m) => `https://www.gstatic.com/firebasejs/11.0.1/firebase-${m}.js`;
+        const loadFirebase = () => Promise.all([import(FB_URL('app')), import(FB_URL('auth')), import(FB_URL('firestore'))]);
+
+        try {
+            const [App, Au, Fs] = await loadFirebase();
+            const app = App.initializeApp(firebaseConfig);
+            window.db = Fs.getFirestore(app);
+            Object.assign(window, {
+                collection: Fs.collection, addDoc: Fs.addDoc, doc: Fs.doc, updateDoc: Fs.updateDoc, deleteDoc: Fs.deleteDoc,
+                onSnapshot: Fs.onSnapshot, query: Fs.query, increment: Fs.increment, runTransaction: Fs.runTransaction, arrayUnion: Fs.arrayUnion,
+                createUserWithEmailAndPassword: Au.createUserWithEmailAndPassword, signInWithEmailAndPassword: Au.signInWithEmailAndPassword,
+                signOut: Au.signOut, sendPasswordResetEmail: Au.sendPasswordResetEmail
+            });
+            // Giriş sistemi alınmasa belə (məs. file:// ilə açılıbsa) verilənlər bazası işləməyə davam edir
+            try {
+                const auth = Au.getAuth(app);
+                window.auth = auth;
+                Au.onAuthStateChanged(auth, (user) => { if (!user) Au.signInAnonymously(auth).catch(() => {}); renderDeptView(); });
+            } catch (e) {
+                console.error(e);
+                diag('Giriş sistemi başlamadı (' + (e.code || e.message) + '). Saytı file:// ilə yox, http://localhost (VS Code Live Server) və ya hostinq ünvanı ilə açın.');
+            }
+            initRealtimeSync();
+        } catch (e) {
+            console.error(e);
+            diag(location.protocol === 'file:'
+                ? 'Səhifə fayla iki dəfə klikləməklə (file://) açılıb, brauzer Firebase-i bloklayır. VS Code Live Server ilə və ya hostinqdə (Netlify, Firebase Hosting) açın.'
+                : 'Firebase yüklənmədi: ' + (e.code || e.message || e) + '. İnternet, VPN və ya reklam bloklayıcını yoxlayın.');
+        }
+    </script>
+
+</body>
+</html>
