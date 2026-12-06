@@ -5,6 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Şöbələr - CampusFix</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = { theme: { extend: { colors: {
+            indigo: { 50:'#F6FAFD', 100:'#E9F1F8', 200:'#B3CFE5', 300:'#8CB1D0', 400:'#6B97BC', 500:'#4A7FA7', 600:'#1A3D63', 700:'#122B49', 800:'#0E2240', 900:'#0A1931', 950:'#07122A' },
+            slate:  { 50:'#F6FAFD', 100:'#ECF3F9', 200:'#D6E4EF', 300:'#B3CFE5', 400:'#7F9CB6', 500:'#4F6D8A', 600:'#3A5877', 700:'#1A3D63', 800:'#12294A', 900:'#0A1931' }
+        } } } };
+    </script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
@@ -103,7 +109,7 @@ var _dt;function diag(m){var b=document.getElementById('diagBanner');if(!b)retur
             </div>
             <div class="flex items-center gap-2">
                 <!-- Bildirişlər zəngi -->
-                <div class="relative hidden" id="notifWrapper">
+                <div class="relative" id="notifWrapper">
                     <button type="button" onclick="toggleNotifMenu()" id="notifBtn"
                             class="relative bg-indigo-900/60 hover:bg-indigo-900/80 text-white p-2.5 rounded-xl border border-indigo-500/35 transition"
                             aria-label="Bildirişlər">
@@ -186,7 +192,7 @@ const PAGE = document.body.dataset.page;
         let manageId = null;           // admin modalında açıq olan müraciət
         const localTickets = {};       // yeni göndərilən, hələ snapshot-a düşməyən müraciətlər
 
-        const NOTIF_KEY = 'campusfix_notifications';
+        const NOTIF_KEY = ({ user: 'campusfix_notifications', admin: 'campusfix_notif_admin', dept: 'campusfix_notif_dept' })[PAGE] || 'campusfix_notifications';
         let notifInitialized = false;
         const prevProblemState = new Map();
 
@@ -199,14 +205,18 @@ const PAGE = document.body.dataset.page;
             renderNotifications();
         }
 
-        function addNotification(ticketNo, text) {
+        function addNotification(ticketNo, text, extra = {}) {
             const list = getNotifications();
+            const nowTs = Date.now();
+            if (list.some(n => n.ticketNo === (ticketNo || '') && n.text === text && nowTs - (n.ts || 0) < 15000)) return;
             list.unshift({
+                ts: nowTs,
                 id: Date.now() + '-' + Math.random().toString(36).slice(2, 7),
                 ticketNo: ticketNo || '',
                 text,
                 time: fmtDT(Date.now()),
-                read: false
+                read: false,
+                ...extra
             });
             saveNotifications(list);
         }
@@ -232,7 +242,13 @@ const PAGE = document.body.dataset.page;
             const dd = document.getElementById('notifDropdown');
             if (dd) dd.classList.add('hidden');
             if (!ticketNo) return;
-            switchRole('user');
+            const p = findTicket(ticketNo);
+            if (PAGE === 'admin') { if (p && p.id && problemsCache.some(x => x.id === p.id)) openManage(p.id); return; }
+            if (PAGE === 'dept') {
+                const i = p ? DEPTS.findIndex(d => d.key === (p.assignedDept || p.category)) : -1;
+                if (i >= 0) { currentDept = i; renderDeptView(); window.scrollTo(0, 0); }
+                return;
+            }
             openTracking(ticketNo, true);
         }
 
@@ -241,7 +257,7 @@ const PAGE = document.body.dataset.page;
             const listEl = document.getElementById('notifList');
             if (!badge || !listEl) return;
 
-            const list = getNotifications();
+            const list = getNotifications().filter(n => !n.dept || typeof deptOpen !== 'function' || deptOpen(n.dept));
             const unread = list.filter(n => !n.read).length;
 
             if (unread > 0) {
@@ -462,7 +478,7 @@ const PAGE = document.body.dataset.page;
         function getMine() {
             try { return JSON.parse(localStorage.getItem('campusfix_mine') || '[]'); } catch { return []; }
         }
-        function addMine(no) {
+        function _addMineRaw(no) {
             if (!no) return;
             try {
                 const list = getMine().filter(x => x !== no);
@@ -541,6 +557,20 @@ Yeni problem: ${description}`;
             submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
         }
  
+        /* ---- Yerli (Sİ-siz) oxşarlıq: eyni sözlər, bir az fərqli yazılış ---- */
+        const DUP_STOP = new Set(['ve', 'bir', 'bu', 'da', 'de', 'ki', 'ucun', 'ile', 'cox', 'hele', 'artiq', 'var', 'yox', 'olub', 'olur', 'idi', 'lazim', 'problem']);
+        function dupTokens(s) {
+            return new Set(norm(s).replace(/[^a-z0-9 ]/g, ' ').split(' ').filter(w => w.length >= 3 && !DUP_STOP.has(w)).map(w => w.slice(0, 5)));
+        }
+        function localSimilar(a, b) {
+            const A = dupTokens(a), B = dupTokens(b);
+            if (!A.size || !B.size) return norm(a) === norm(b);
+            let inter = 0; A.forEach(w => { if (B.has(w)) inter++; });
+            const small = Math.min(A.size, B.size), big = Math.max(A.size, B.size);
+            return inter >= 1 && inter / small >= 0.8 && (inter >= 2 || small === 1) && inter / big >= 0.5;
+        }
+        const withTimeout = (pr, ms) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error('Sİ cavab vermədi')), ms))]);
+
         async function doDuplicateCheck() {
             const b = document.getElementById('building').value;
             const f = document.getElementById('floor').value;
@@ -552,25 +582,26 @@ Yeni problem: ${description}`;
  
             const seq = ++dupSeq;
  
-            if (!b.trim() || !f.trim() || !r.trim() || d.length < 5 || dismissedFor === d) {
+            if (!b.trim() || !f.trim() || !r.trim() || d.length < 5) {
                 return clearDuplicateUI();
             }
  
             // 1) Pulsuz filtr: yalnız eyni bina + mərtəbə + otaqdakı aktiv problemlər
             const nb = normLoc(b), nf = normLoc(f), nr = normLoc(r);
-            const candidates = problemsCache.filter(p =>
-                isActive(p) && normLoc(p.building) === nb && normLoc(p.floor) === nf && normLoc(p.room) === nr
+            const candidates = [...problemsCache, ...Object.values(localTickets).filter(l => !problemsCache.some(p => (p.ticketNo || p.id) === l.ticketNo))].filter(p =>
+                (isActive(p) || p.approval === 'pending') && normLoc(p.building) === nb && normLoc(p.floor) === nf && normLoc(p.room) === nr
             );
             if (candidates.length === 0) return clearDuplicateUI();
  
-            // 2) Sİ qərarı
-            checking.classList.remove('hidden');
-            let dup = null;
-            try {
-                dup = await aiFindDuplicate(candidates, d);
-            } catch (e) { console.error(e); }   // xəta olsa istifadəçini bloklama
-            if (seq !== dupSeq) return;          // köhnə cavab, ignor et
-            checking.classList.add('hidden');
+            // 2) Əvvəl yerli müqayisə (dərhal, Sİ-siz); tapılmasa Sİ sinonimləri yoxlayır
+            let dup = candidates.find(p => localSimilar(p.description, d)) || null;
+            if (!dup) {
+                checking.classList.remove('hidden');
+                try { dup = await withTimeout(aiFindDuplicate(candidates, d), 6000); }
+                catch (e) { console.error(e); }      // Sİ işləməsə yerli nəticə qalır
+                if (seq !== dupSeq) return;          // köhnə cavab, ignor et
+                checking.classList.add('hidden');
+            }
             if (!dup) return clearDuplicateUI();
  
             currentDuplicate = dup;
@@ -621,17 +652,19 @@ Yeni problem: ${description}`;
  
         function showSuccess(msg, isError = false, ms = 6000) {
             const box = document.getElementById('successBox');
-            box.className = "mb-4 text-xs p-3 rounded-xl flex items-center gap-2 border " +
+            box.className = "max-w-2xl mx-auto text-xs p-3 rounded-xl flex items-center gap-2 border " +
                 (isError ? "bg-rose-50 border-rose-200 text-rose-700" : "bg-emerald-50 border-emerald-200 text-emerald-700");
             box.querySelector('i').className = isError ? "fa-solid fa-circle-exclamation" : "fa-solid fa-circle-check";
             document.getElementById('successText').innerText = msg;
+            const go = document.getElementById('successGo');
+            if (go) go.classList.toggle('hidden', isError);
             clearTimeout(successTimer);
             successTimer = setTimeout(() => box.classList.add('hidden'), ms);
         }
  
         function resetUserForm() {
             document.getElementById('problemForm').reset();
-            catManual = false; pickedText = null; fillProblemOptions();
+            catManual = false; pickedText = null; fillProblemOptions(); backToCategories();
             document.getElementById('aiPreviewBox').classList.add('hidden');
             prioManual = false;
             applyHazardUI([], '');
@@ -922,7 +955,7 @@ Yeni problem: ${description}`;
         }
  
         /* ---------- Problem göndərmə ---------- */
-        async function submitProblem(e) {
+        async function _submitProblem(e) {
             e.preventDefault();
  
             // Bütün xanaların dolu və düzgün olduğunu yoxla
@@ -1000,39 +1033,8 @@ Yeni problem: ${description}`;
             const q = window.query(window.collection(window.db, "problems"));
             window.onSnapshot(q, (snapshot) => {
                 const nextCache = [];
-                const nextMap = new Map();
-
-                snapshot.forEach((docSnap) => {
-                    const item = { id: docSnap.id, ...docSnap.data() };
-                    nextCache.push(item);
-                    nextMap.set(item.id, {
-                        status: item.status || 'Yeni',
-                        assignee: item.assignee || '',
-                        ticketNo: item.ticketNo || item.id
-                    });
-
-                    // Bildiriş yalnız bu cihazdan göndərilən / dəstək verilən müraciətlər üçün yaranır
-                    if (notifInitialized && prevProblemState.has(item.id) && getMine().includes(item.ticketNo || item.id)) {
-                        const prev = prevProblemState.get(item.id);
-                        const curStatus = item.status || 'Yeni';
-                        const curAssignee = item.assignee || '';
-                        const code = item.ticketNo || item.id;
-
-                        if (prev.status !== curStatus && prev.assignee !== curAssignee) {
-                            addNotification(code, `${code}: status "${curStatus}" oldu, məsul şəxs: ${curAssignee || 'təyin edilməyib'}.`);
-                        } else if (prev.status !== curStatus) {
-                            addNotification(code, `${code}: status "${prev.status}" → "${curStatus}" olaraq dəyişdirildi.`);
-                        } else if (prev.assignee !== curAssignee) {
-                            addNotification(code, curAssignee
-                                ? `${code}: məsul əməkdaş "${curAssignee}" təyin edildi.`
-                                : `${code}: məsul əməkdaş təyinatı ləğv edildi.`);
-                        }
-                    }
-                });
-
-                prevProblemState.clear();
-                nextMap.forEach((v, k) => prevProblemState.set(k, v));
-                notifInitialized = true;
+                snapshot.forEach((docSnap) => nextCache.push({ id: docSnap.id, ...docSnap.data() }));
+                try { processNotifications(nextCache); } catch (e) { console.error(e); }
                 problemsCache = nextCache;
                 cacheLoaded = true;
 
@@ -1153,27 +1155,14 @@ Yeni problem: ${description}`;
             const p = problemsCache.find(x => x.id === id);
             if (!p) return;
             manageId = id;
-            populateAssigneeSuggestions();
 
             document.getElementById('manageTicket').innerText = p.ticketNo || '(nömrəsiz köhnə qeyd)';
-            document.getElementById('manageMeta').innerText = `${p.building || ''} / ${ordinal(p.floor)} mərtəbə / ${ordinal(p.room)} otaq • Göndərən: ${p.senderName || '—'}`;
-            document.getElementById('manageReportsCount').innerText = p.reportsCount || 1;
-            const byLabel = { ai: 'Sİ təklif etdi', user: 'istifadəçi seçdi', admin: 'admin dəyişdi' }[p.priorityBy] || '—';
-            document.getElementById('managePriorityBy').innerText =
-                `Prioritet mənbəyi: ${byLabel}` +
+            document.getElementById('manageMeta').innerText = `${p.building || ''} / ${ordinal(p.floor)} mərtəbə / ${ordinal(p.room)} otaq • Göndərən: ${p.senderName || '—'}` +
                 (Number(p.repeatCount) > 0 ? ` • Bu məkanda bu kateqoriyada əvvəl ${p.repeatCount} dəfə müraciət olunub` : '');
+            document.getElementById('manageReportsCount').innerText = p.reportsCount || 1;
             document.getElementById('manageDescription').innerText = (p.description || '') + (p.resolutionNote ? '\n\nŞöbənin həll qeydi: ' + p.resolutionNote : '');
 
-            const steps = getSuggestedSteps(p);
-            document.getElementById('manageAiStepsList').innerHTML = steps.map(s => `<li>${esc(s)}</li>`).join('');
-
-            const prio = p.priority || 'Orta';
-            document.getElementById('managePriority').value = prio;
-            document.getElementById('manageStatus').value = normalizeStatus(p.status);
-            document.getElementById('manageAssignee').value = p.assignee || '';
-            document.getElementById('manageDept').value = p.assignedDept || p.category || 'Texniki Nasazlıq';
-
-            const dueMs = getDue(p) ?? defaultDueMs(prio, p.createdAtMs || Date.now());
+            const dueMs = getDue(p) ?? defaultDueMs(p.priority || 'Orta', p.createdAtMs || Date.now());
             document.getElementById('managePlanned').value = toLocalInput(dueMs);
 
             const hist = getHistory(p).length
@@ -1198,42 +1187,14 @@ Yeni problem: ${description}`;
             const p = problemsCache.find(x => x.id === manageId);
             if (!p) return closeManage();
 
-            const assignee = document.getElementById('manageAssignee').value.trim();
-            let newStatus = document.getElementById('manageStatus').value;
-            const currentNormStatus = normalizeStatus(p.status);
-
-            // Məsul şəxs təyin ediləndə status avtomatik "Qəbul edildi" olur
-            if (assignee && !(p.assignee || '').trim() && newStatus === 'Yeni müraciət') {
-                newStatus = 'Qəbul edildi';
-            }
-
-            const newPriority = document.getElementById('managePriority').value;
-            const assignedDept = document.getElementById('manageDept').value;
             const plannedVal = document.getElementById('managePlanned').value;
-            const dueDate = plannedVal ? new Date(plannedVal).getTime() : defaultDueMs(newPriority);
+            const dueDate = plannedVal ? new Date(plannedVal).getTime() : (getDue(p) ?? defaultDueMs(p.priority || 'Orta', p.createdAtMs || Date.now()));
+            const updates = { dueDate };
 
-            const updates = {
-                assignee,
-                assignedDept,
-                priority: newPriority,
-                // Prioriteti admin dəyişibsə "admin", əks halda əvvəlki mənbə qalır
-                priorityBy: newPriority !== p.priority ? 'admin' : (p.priorityBy || 'ai'),
-                dueDate
-            };
-
-            if (assignee && !(p.assignee || '').trim()) {
-                updates.assignedAt = Date.now();
-            } else if (!assignee) {
-                updates.assignedAt = null;
-            }
-
-            if (newStatus !== currentNormStatus) {
-                updates.status = newStatus;
-                updates.statusHistory = [...getHistory(p), { status: newStatus, at: Date.now() }];
-                // İlk bağlanma vaxtı qorunur (Həll edildi → Bağlandı keçidində üzərinə yazılmır)
-                if (CLOSED_STATUSES.includes(newStatus) && !Number.isFinite(p.resolvedAt)) {
-                    updates.resolvedAt = Date.now();
-                }
+            // Admin deadline qoyanda yeni müraciət "Qəbul edildi" olur
+            if (normalizeStatus(p.status) === 'Yeni müraciət') {
+                updates.status = 'Qəbul edildi';
+                updates.statusHistory = [...getHistory(p), { status: 'Qəbul edildi', at: Date.now() }];
             }
 
             try {
@@ -1241,7 +1202,7 @@ Yeni problem: ${description}`;
                 closeManage();
             } catch (err) {
                 console.error(err);
-                alert("Yadda saxlanarkən xəta baş verdi.");
+                alert("Yadda saxlanarkən xəta baş verdi: " + (err.code || err.message));
             }
         }
 
@@ -1343,31 +1304,17 @@ Yeni problem: ${description}`;
             set('an-monthTotal', `${totalM} müraciət`);
             set('an-monthChart', months.map((x, i) => {
                 const h = Math.round((x.count / maxM) * 120);
-                const isLast = i === months.length - 1;
+                const sel = anMonth && anMonth.y === x.y && anMonth.m === x.m;
+                const color = sel ? 'bg-indigo-600' : (anMonth ? 'bg-indigo-300' : (i === months.length - 1 ? 'bg-indigo-600' : 'bg-indigo-300'));
                 return `
-                    <div class="flex-1 flex flex-col items-center justify-end h-full min-w-0">
+                    <button type="button" onclick="pickMonth(${x.y}, ${x.m})" class="flex-1 flex flex-col items-center justify-end h-full min-w-0" title="${MONTHS_AZ[x.m]} ${x.y}">
                         <span class="text-xs font-bold text-slate-700 mb-1">${x.count}</span>
-                        <div class="bar-col w-full max-w-[44px] rounded-t-lg ${isLast ? 'bg-indigo-600' : 'bg-indigo-300'}" style="height:${Math.max(x.count ? 4 : 2, h)}px"></div>
-                        <span class="text-[11px] text-slate-500 mt-1.5">${MONTHS_AZ[x.m]}</span>
-                    </div>`;
+                        <div class="bar-col w-full max-w-[44px] rounded-t-lg ${color}" style="height:${Math.max(x.count ? 4 : 2, h)}px"></div>
+                        <span class="text-[11px] ${sel ? 'text-indigo-700 font-bold' : 'text-slate-500'} mt-1.5">${MONTHS_AZ[x.m]}</span>
+                    </button>`;
             }).join(''));
 
-            /* 4) Şöbələr üzrə bölgü */
-            const deptCount = {};
-            DEPT_LIST.forEach(d => deptCount[d] = 0);
-            problemsCache.forEach(p => {
-                const d = DEPT_LIST.includes(p.assignedDept) ? p.assignedDept
-                        : (DEPT_LIST.includes(p.category) ? p.category : 'Digər');
-                deptCount[d]++;
-            });
-            const maxD = Math.max(1, ...Object.values(deptCount));
-            set('an-byDept', DEPT_LIST.map(d => analyticsBarRow(esc(DEPT_LABEL[d]), deptCount[d], maxD, 'bg-indigo-500')).join(''));
-
-            /* 5) Təcililik üzrə bölgü */
-            const prioCount = { 'Kritik': 0, 'Yüksək': 0, 'Orta': 0, 'Aşağı': 0 };
-            problemsCache.forEach(p => { prioCount[PRIORITY_ORDER[p.priority] !== undefined ? p.priority : 'Orta']++; });
-            const maxP = Math.max(1, ...Object.values(prioCount));
-            set('an-byPriority', Object.keys(prioCount).map(k => analyticsBarRow(esc(k), prioCount[k], maxP, PRIORITY_BAR[k])).join(''));
+            
 
             /* 6) Ən problemli ilk 5 otaq / bina */
             const roomMap = new Map(), bldMap = new Map();
@@ -1386,26 +1333,38 @@ Yeni problem: ${description}`;
             set('an-topBuildings', blds.length
                 ? blds.map(x => analyticsBarRow(x.label, x.n, blds[0].n, 'bg-orange-500')).join('') : emptyMsg);
 
-            /* 7) Təkrar problemlər: eyni məkan + kateqoriya, 2 və daha çox dəfə */
+            /* 7) Təkrar problemlər: eyni məkan + kateqoriya, 2 və daha çox dəfə (üzərinə basanda təfərrüat) */
             const repMap = new Map();
             problemsCache.forEach(p => {
                 const k = locKey(p) + '|' + normLoc(p.category);
-                if (!repMap.has(k)) repMap.set(k, { loc: locLabel(p), cat: p.category || '—', n: 0, last: 0 });
-                const g = repMap.get(k);
-                g.n++;
-                if ((p.createdAtMs || 0) > g.last) g.last = p.createdAtMs || 0;
+                if (!repMap.has(k)) repMap.set(k, { k, loc: locLabel(p), cat: p.category || '—', items: [] });
+                repMap.get(k).items.push(p);
             });
-            const repeats = [...repMap.values()].filter(x => x.n >= 2).sort((a, b) => b.n - a.n || b.last - a.last);
+            const last = (g) => Math.max(0, ...g.items.map(p => p.createdAtMs || 0));
+            const repeats = [...repMap.values()].filter(g => g.items.length >= 2).sort((a, b) => b.items.length - a.items.length || last(b) - last(a));
             set('an-repeats', repeats.length
-                ? repeats.map(x => `
-                    <div class="py-2.5 flex items-center justify-between gap-3">
-                        <div class="min-w-0">
-                            <p class="font-semibold text-slate-800 truncate">${x.loc}</p>
-                            <p class="text-[11px] text-slate-500">${esc(x.cat)}${x.last ? ' • son müraciət: ' + esc(fmtDT(x.last)) : ''}</p>
-                        </div>
-                        <span class="whitespace-nowrap text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">${x.n} dəfə</span>
-                    </div>`).join('')
+                ? repeats.map(g => {
+                    const open = anRepeatOpen === g.k;
+                    const rows = g.items.slice().sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0)).map(p => `
+                        <div class="flex items-start justify-between gap-3 py-1.5 border-t border-slate-100 text-xs">
+                            <div class="min-w-0"><span class="font-mono text-[11px] font-bold text-indigo-700">${esc(p.ticketNo || '—')}</span>
+                                <span class="text-slate-700"> ${esc(p.description || '')}</span></div>
+                            <span class="whitespace-nowrap text-[11px] text-slate-500">${esc(fmtDT(p.createdAtMs))}</span>
+                        </div>`).join('');
+                    return `<div class="py-2.5">
+                        <button type="button" onclick="toggleRepeat('${esc(g.k)}')" class="w-full flex items-center justify-between gap-3 text-left">
+                            <div class="min-w-0">
+                                <p class="font-semibold text-slate-800 truncate">${g.loc}</p>
+                                <p class="text-[11px] text-slate-500">${esc(g.cat)} • son müraciət: ${esc(fmtDT(last(g)))}</p>
+                            </div>
+                            <span class="whitespace-nowrap text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">${g.items.length} dəfə <i class="fa-solid fa-chevron-${open ? 'up' : 'down'} ml-1"></i></span>
+                        </button>
+                        ${open ? `<div class="mt-2 pl-2">${rows}</div>` : ''}
+                    </div>`;
+                }).join('')
                 : '<p class="py-3 text-xs text-slate-400">Təkrar problem aşkarlanmayıb.</p>');
+
+            renderMonthDetail();
         }
 
         /* ---------- Admin cədvəli ---------- */
@@ -1488,7 +1447,7 @@ Yeni problem: ${description}`;
                         <button onclick="resolveProblem('${esc(p.id)}')" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold px-2.5 py-1.5 rounded-lg transition mr-1">
                             <i class="fa-solid fa-check mr-1"></i> Həll olundu
                         </button>` : ''}
-                        <button onclick="deleteProblem('${esc(p.id)}')" class="text-rose-500 hover:text-rose-700 text-xs px-2 py-1.5 rounded transition" title="Sil"><i class="fa-solid fa-trash"></i></button>
+                        <button onclick="deleteProblem('${esc(p.id)}')" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold px-2.5 py-1.5 rounded-lg transition" title="Problemi sil"><i class="fa-solid fa-trash mr-1"></i> Sil</button>
                     </td>
                 </tr>
             `).join('');
@@ -1525,6 +1484,7 @@ Yeni problem: ${description}`;
 
         function openTracking(no, scroll = true) {
             trackedNo = no;
+            if (scroll && document.getElementById('pane-track')) showTab('track', false);
             const input = document.getElementById('trackInput');
             if (input) input.value = no;
             hideTrackError();
@@ -1669,6 +1629,7 @@ Yeni problem: ${description}`;
             const d = DEPTS[i];
             if (byId('deptCode').value.trim() !== d.code) { byId('deptCodeErr').classList.remove('hidden'); return; }
             sessionStorage.setItem('cf_dept_' + d.key, '1');
+            renderNotifications();
             renderDeptView();
         }
 
@@ -1921,6 +1882,157 @@ Yeni problem: ${description}`;
         renderMyList();
         renderNotifications();
     
+        /* ================= KATEQORİYA KARTLARI ================= */
+        const CAT_KEYS = ['Texniki Nasazlıq', 'İT Problemi', 'Kitabxana', 'İnsan Resursları', 'Digər'];
+        function chooseCategory(i) {
+            const key = CAT_KEYS[i];
+            document.getElementById('category').value = key;
+            catManual = true; pickedText = null;
+            fillProblemOptions();
+            document.getElementById('formCatTitle').innerText = DEPT_LABEL[key] || key;
+            document.getElementById('catHome').classList.add('hidden');
+            document.getElementById('formWrap').classList.remove('hidden');
+            window.scrollTo(0, 0);
+        }
+        function backToCategories() {
+            const c = document.getElementById('category'), d = document.getElementById('description');
+            if (!c || !document.getElementById('formWrap')) return;
+            if (pickedText && d.value === pickedText) d.value = '';
+            c.value = ''; catManual = false; pickedText = null;
+            fillProblemOptions();
+            document.getElementById('formWrap').classList.add('hidden');
+            document.getElementById('catHome').classList.remove('hidden');
+            window.scrollTo(0, 0);
+        }
+
+        /* ================= TAB: Problem bildir / Müraciətlər ================= */
+        function showTab(name, toTop = true) {
+            if (!document.getElementById('pane-track')) return;
+            ['report', 'track'].forEach(n => {
+                document.getElementById('pane-' + n).classList.toggle('hidden', n !== name);
+                document.getElementById('tab-' + n).className = 'px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px ' +
+                    (n === name ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-800');
+            });
+            if (toTop) window.scrollTo(0, 0);
+        }
+
+        let submitting = false;
+        async function submitProblem(e) {
+            e.preventDefault();
+            if (submitting) return;                 // qoşa kliklə iki dəfə göndərilməsin
+            submitting = true;
+            try { await _submitProblem(e); } finally { submitting = false; }
+        }
+
+        /* ================= ANALİTİKA: ay → bina → kateqoriya ================= */
+        let anMonth = null, anBuilding = null, anRepeatOpen = null;
+        function pickMonth(y, m) { anMonth = (anMonth && anMonth.y === y && anMonth.m === m) ? null : { y, m }; anBuilding = null; renderAnalytics(); }
+        function pickBuilding(k) { anBuilding = anBuilding === k ? null : k; renderAnalytics(); }
+        function toggleRepeat(k) { anRepeatOpen = anRepeatOpen === k ? null : k; renderAnalytics(); }
+
+        function renderMonthDetail() {
+            const card = document.getElementById('an-monthDetailCard');
+            if (!card) return;
+            if (!anMonth) { card.classList.add('hidden'); return; }
+            const list = problemsCache.filter(p => {
+                if (!Number.isFinite(p.createdAtMs)) return false;
+                const d = new Date(p.createdAtMs);
+                return d.getFullYear() === anMonth.y && d.getMonth() === anMonth.m;
+            });
+            const bm = new Map();
+            list.forEach(p => {
+                const k = normLoc(p.building);
+                if (!bm.has(k)) bm.set(k, { k, label: (p.building || '—').trim(), items: [] });
+                bm.get(k).items.push(p);
+            });
+            const blds = [...bm.values()].sort((a, b) => b.items.length - a.items.length);
+            const title = `${MONTHS_AZ[anMonth.m]} ${anMonth.y}`;
+            let html = `<h3 class="text-sm font-bold text-slate-900 mb-1">${esc(title)}: binalar üzrə problemlər (${list.length})</h3>
+                <p class="text-[11px] text-slate-400 mb-3">Binanın üzərinə basın, kateqoriyalar üzrə diaqram açılsın.</p>`;
+            if (!blds.length) html += '<p class="text-xs text-slate-400">Bu ay müraciət yoxdur.</p>';
+            html += blds.map(b => `<button type="button" onclick="pickBuilding('${esc(b.k)}')" class="block w-full text-left rounded-lg px-2 py-1 ${anBuilding === b.k ? 'bg-indigo-50' : 'hover:bg-slate-50'}">${analyticsBarRow(esc(b.label), b.items.length, blds[0].items.length, 'bg-orange-500')}</button>`).join('');
+            const sel = blds.find(b => b.k === anBuilding);
+            if (sel) {
+                const cnt = {}; DEPT_LIST.forEach(c => cnt[c] = 0);
+                sel.items.forEach(p => { cnt[DEPT_LIST.includes(p.category) ? p.category : 'Digər']++; });
+                const mx = Math.max(1, ...Object.values(cnt));
+                html += `<div class="mt-4 pt-4 border-t border-slate-100">
+                    <h4 class="text-sm font-bold text-slate-900 mb-3">${esc(sel.label)}: kateqoriyalar üzrə (${sel.items.length})</h4>
+                    ${DEPT_LIST.map(c => analyticsBarRow(esc(DEPT_LABEL[c]), cnt[c], mx, 'bg-indigo-500')).join('')}</div>`;
+            }
+            card.innerHTML = html;
+            card.classList.remove('hidden');
+        }
+
+        function deleteFromManage() { const id = manageId; closeManage(); if (id) deleteProblem(id); }
+
+        /* ================= BİLDİRİŞLƏR: kimə nə gedir =================
+           user : müraciəti həll olunanda / bağlananda / silinəndə
+           admin: yeni problem yazılanda, şöbə həll edib təsdiq gözləyəndə, avtomatik təsdiqlənəndə
+           dept : öz şöbəsinə yeni problem düşəndə, admin həlli geri qaytaranda
+           Vəziyyət brauzerdə saxlanır, ona görə səhifə bağlı olanda baş verənlər növbəti açılışda da göstərilir. */
+        const loadKnown = (r) => { try { return JSON.parse(localStorage.getItem('campusfix_known_' + r) || '{}'); } catch { return {}; } };
+        const saveKnown = (r, v) => { try { localStorage.setItem('campusfix_known_' + r, JSON.stringify(v)); } catch {} };
+        const snip = (s) => { s = String(s || ''); return s.length > 70 ? s.slice(0, 70) + '…' : s; };
+        const locText = (p) => `${p.building || ''} / ${p.floor || ''} / ${p.room || ''}`;
+
+        function processNotifications(items) {
+            if (PAGE === 'user') {
+                const known = loadKnown('user'), mine = getMine(), next = { _init: 1 }, first = !known._init;
+                items.forEach(p => {
+                    const no = p.ticketNo || p.id;
+                    if (!mine.includes(no)) return;
+                    const cur = normalizeStatus(p.status);
+                    next[no] = cur;
+                    if (first || known[no] === undefined || known[no] === cur) return;
+                    addNotification(no, cur === 'Həll edildi' ? `${no}: problem həll olundu.`
+                        : cur === 'Bağlandı' ? `${no}: həll təsdiqləndi, müraciət bağlandı.`
+                        : `${no}: status "${known[no]}" → "${cur}" olaraq dəyişdirildi.`);
+                });
+                if (!first) Object.keys(known).forEach(no => {
+                    if (no !== '_init' && !(no in next) && mine.includes(no) && !items.some(p => (p.ticketNo || p.id) === no))
+                        addNotification(no, `${no}: müraciətiniz silindi.`);
+                });
+                saveKnown('user', next);
+            } else if (PAGE === 'admin') {
+                if (!isAdminIn()) return;
+                const known = loadKnown('admin'), next = { _init: 1 }, first = !known._init;
+                items.forEach(p => {
+                    const no = p.ticketNo || p.id, k = known[p.id];
+                    next[p.id] = { a: p.approval || '' };
+                    if (first) return;
+                    const dl = DEPT_LABEL[p.assignedDept || p.category] || p.category || '';
+                    if (!k) addNotification(no, `Yeni problem (${dl}): ${snip(p.description)} • ${locText(p)}`);
+                    else if (p.approval === 'pending' && k.a !== 'pending') addNotification(no, `${dl} problemi həll etdi, təsdiqinizi gözləyir.`);
+                    else if (p.autoApproved && p.approval === 'approved' && k.a !== 'approved') addNotification(no, `2 saat ərzində cavab verilmədi, həll avtomatik təsdiqləndi.`);
+                });
+                saveKnown('admin', next);
+            } else if (PAGE === 'dept') {
+                const known = loadKnown('dept'), next = { _init: 1 }, first = !known._init;
+                items.forEach(p => {
+                    const no = p.ticketNo || p.id, k = known[p.id], dept = p.assignedDept || p.category;
+                    next[p.id] = { a: p.approval || '' };
+                    if (first) return;
+                    if (!k) addNotification(no, `Yeni problem: ${snip(p.description)} • ${locText(p)}`, { dept });
+                    else if (p.approval === 'returned' && k.a !== 'returned') addNotification(no, `Admin həlli geri qaytardı${p.returnNote ? ': ' + snip(p.returnNote) : '.'}`, { dept });
+                });
+                saveKnown('dept', next);
+            }
+        }
+
+        function addMine(no) {
+            _addMineRaw(no);
+            try {
+                const k = loadKnown('user');
+                if (k._init && k[no] === undefined) {
+                    const p = findTicket(no);
+                    if (p) { k[no] = normalizeStatus(p.status); saveKnown('user', k); }
+                }
+            } catch {}
+        }
+
+        window.addEventListener('storage', (e) => { if (e.key === NOTIF_KEY) renderNotifications(); });
+
     </script>
     <!-- Firebase -->
     <script type="module">
