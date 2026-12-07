@@ -136,6 +136,10 @@ var _dt;function diag(m){var b=document.getElementById('diagBanner');if(!b)retur
         </div>
     </header>
  
+
+    <div id="photoViewer" class="hidden fixed inset-0 z-[90] bg-black/80 flex items-center justify-center p-4 cursor-pointer" onclick="closePhoto()">
+        <img id="photoViewerImg" class="max-w-full max-h-full rounded-lg" alt="">
+    </div>
     <main class="enter-up flex-grow max-w-7xl w-full mx-auto px-4 py-6">
  
         <!-- ADMIN VIEW -->
@@ -286,10 +290,7 @@ var _dt;function diag(m){var b=document.getElementById('diagBanner');if(!b)retur
                         <div id="an-monthChart" class="flex items-end justify-between gap-2 sm:gap-4 h-44"></div>
                     </div>
 
-                    <!-- Ay üzrə bina və kateqoriya təfərrüatı -->
-                <div id="an-monthDetailCard" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-5"></div>
-
-                <!-- Ən problemli otaqlar və binalar -->
+                    <!-- Ən problemli otaqlar və binalar -->
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4">
                         <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
                             <h3 class="text-sm font-bold text-slate-900 mb-3"><i class="fa-solid fa-door-open text-rose-500 mr-1.5"></i>Ən çox problemli ilk 5 otaq</h3>
@@ -373,6 +374,7 @@ var _dt;function diag(m){var b=document.getElementById('diagBanner');if(!b)retur
                     </span>
                 </div>
                 <p id="manageDescription" class="text-slate-700 leading-relaxed"></p>
+                <div id="managePhotos"></div>
             </div>
 
             <!-- Deadline -->
@@ -442,6 +444,21 @@ var _dt;function diag(m){var b=document.getElementById('diagBanner');if(!b)retur
         </form>
     </div>
 
+
+    <!-- Ay təfərrüatı: binalar və kateqoriya diaqramı -->
+    <div id="monthModal" class="hidden fixed inset-0 z-[65] bg-slate-900/50 flex items-center justify-center p-4" onclick="if (event.target === this) closeMonth()">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[90vh] flex flex-col">
+            <div class="flex items-start justify-between gap-4 px-6 pt-5 pb-4 border-b border-slate-100">
+                <div>
+                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wide">Aylıq icmal</p>
+                    <h3 id="monthModalTitle" class="text-xl font-bold text-slate-900"></h3>
+                    <p id="monthModalSub" class="text-xs text-slate-500 mt-0.5"></p>
+                </div>
+                <button type="button" onclick="closeMonth()" title="Bağla" class="w-8 h-8 shrink-0 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="monthModalBody" class="p-6 overflow-y-auto"></div>
+        </div>
+    </div>
 
     <script>
 const PAGE = document.body.dataset.page;
@@ -961,7 +978,7 @@ Yeni problem: ${description}`;
  
         function resetUserForm() {
             document.getElementById('problemForm').reset();
-            catManual = false; pickedText = null; fillProblemOptions(); backToCategories();
+            catManual = false; pickedText = null; fillProblemOptions(); backToCategories(); attachedPhotos = []; renderPhotoStrip();
             document.getElementById('aiPreviewBox').classList.add('hidden');
             prioManual = false;
             applyHazardUI([], '');
@@ -1304,6 +1321,7 @@ Yeni problem: ${description}`;
                 rating: 0,
                 reportsCount: 1,
                 approval: null,
+                photos: attachedPhotos.slice(),
                 contactHash: await hashContact(document.getElementById('contact').value)
             };
  
@@ -1457,6 +1475,7 @@ Yeni problem: ${description}`;
             document.getElementById('manageMeta').innerText = `${p.building || ''} / ${ordinal(p.floor)} mərtəbə / ${ordinal(p.room)} otaq • Göndərən: ${p.senderName || '—'}` +
                 (Number(p.repeatCount) > 0 ? ` • Bu məkanda bu kateqoriyada əvvəl ${p.repeatCount} dəfə müraciət olunub` : '');
             document.getElementById('manageReportsCount').innerText = p.reportsCount || 1;
+            document.getElementById('managePhotos').innerHTML = photoThumbs(p);
             document.getElementById('manageDescription').innerText = (p.description || '') + (p.resolutionNote ? '\n\nŞöbənin həll qeydi: ' + p.resolutionNote : '');
 
             const dueMs = getDue(p) ?? defaultDueMs(p.priority || 'Orta', p.createdAtMs || Date.now());
@@ -1604,7 +1623,7 @@ Yeni problem: ${description}`;
                 const sel = anMonth && anMonth.y === x.y && anMonth.m === x.m;
                 const color = sel ? 'bg-indigo-600' : (anMonth ? 'bg-indigo-300' : (i === months.length - 1 ? 'bg-indigo-600' : 'bg-indigo-300'));
                 return `
-                    <button type="button" onclick="pickMonth(${x.y}, ${x.m})" class="flex-1 flex flex-col items-center justify-end h-full min-w-0" title="${MONTHS_AZ[x.m]} ${x.y}">
+                    <button type="button" onclick="pickMonth(${x.y}, ${x.m})" class="flex-1 flex flex-col items-center justify-end h-full min-w-0 cursor-pointer hover:opacity-80" title="${MONTHS_AZ[x.m]} ${x.y}">
                         <span class="text-xs font-bold text-slate-700 mb-1">${x.count}</span>
                         <div class="bar-col w-full max-w-[44px] rounded-t-lg ${color}" style="height:${Math.max(x.count ? 4 : 2, h)}px"></div>
                         <span class="text-[11px] ${sel ? 'text-indigo-700 font-bold' : 'text-slate-500'} mt-1.5">${MONTHS_AZ[x.m]}</span>
@@ -1723,7 +1742,7 @@ Yeni problem: ${description}`;
                         <p class="font-bold text-slate-900 whitespace-nowrap">${esc(p.building)} / ${ordinal(p.floor)} mərtəbə / ${ordinal(p.room)} otaq</p>
                     </td>
                     <td class="p-4 text-slate-700">${esc(p.senderName)}</td>
-                    <td class="p-4 text-slate-600 max-w-xs truncate" title="${esc(p.description)}">${esc(p.description)}</td>
+                    <td class="p-4 text-slate-600 max-w-xs truncate" title="${esc(p.description)}">${esc(p.description)}${photoList(p).length ? ' <i class="fa-solid fa-image text-slate-400" title="Şəkil var"></i>' : ''}</td>
                     <td class="p-4">
                         <span class="text-xs font-medium text-slate-800">${esc(p.category)}</span>
                         <div class="mt-1 flex items-center gap-1">${priorityBadge(p)}</div>
@@ -1838,7 +1857,7 @@ Yeni problem: ${description}`;
                     </div>
                     <div class="text-xs text-slate-600 space-y-1">
                         <p><i class="fa-solid fa-location-dot text-slate-400 mr-1.5"></i>${esc(p.building)} / ${ordinal(p.floor)} mərtəbə / ${ordinal(p.room)} otaq</p>
-                        <p class="text-slate-700">${esc(p.description)}</p>
+                        <p class="text-slate-700">${esc(p.description)}</p>${photoThumbs(p)}
                     </div>
                     ${overdue ? `
                     <div class="bg-rose-50 border border-rose-200 text-rose-700 text-xs p-3 rounded-xl flex items-center gap-2">
@@ -1996,7 +2015,7 @@ Yeni problem: ${description}`;
             return `<div data-t="${no}" class="rounded-2xl border p-4 space-y-2 text-xs shadow-sm ${tone}">
                 <div class="flex flex-wrap items-center gap-2"><span class="font-mono font-bold text-sm text-indigo-700">${no}</span>${badges}${(late && !done) ? overdueBadge(p) : ''}</div>
                 <p class="text-sm font-semibold text-slate-900">${esc(p.building)} / ${ordinal(p.floor)} mərtəbə / ${ordinal(p.room)} otaq</p>
-                <p class="text-[13px] text-slate-700">${esc(p.description)}</p>
+                <p class="text-[13px] text-slate-700">${esc(p.description)}</p>${photoThumbs(p)}
                 ${done ? '' : `<p class="${due.c}"><i class="fa-regular fa-calendar mr-1.5"></i>${due.t}</p>`}
                 ${(p.approval === 'returned' && p.returnNote) ? `<p class="bg-orange-50 border border-orange-200 text-orange-800 rounded-lg p-2"><i class="fa-solid fa-rotate-left mr-1"></i>Admin geri qaytardı: ${esc(p.returnNote)}</p>` : ''}
                 ${body}</div>`;
@@ -2221,16 +2240,35 @@ Yeni problem: ${description}`;
             try { await _submitProblem(e); } finally { submitting = false; }
         }
 
-        /* ================= ANALİTİKA: ay → bina → kateqoriya ================= */
+        /* ================= ANALİTİKA: ay → bina → kateqoriya (pəncərə) ================= */
         let anMonth = null, anBuilding = null, anRepeatOpen = null;
-        function pickMonth(y, m) { anMonth = (anMonth && anMonth.y === y && anMonth.m === m) ? null : { y, m }; anBuilding = null; renderAnalytics(); }
-        function pickBuilding(k) { anBuilding = anBuilding === k ? null : k; renderAnalytics(); }
+        const CAT_COLORS = { 'Texniki Nasazlıq': '#1A3D63', 'İT Problemi': '#4A7FA7', 'Kitabxana': '#8CB1D0', 'İnsan Resursları': '#E0A33A', 'Digər': '#A9B8C6' };
+
+        function pickMonth(y, m) { anMonth = { y, m }; anBuilding = null; renderAnalytics(); }
+        function pickBuilding(k) { anBuilding = k; renderMonthDetail(); }
+        function closeMonth() { anMonth = null; anBuilding = null; renderAnalytics(); }
         function toggleRepeat(k) { anRepeatOpen = anRepeatOpen === k ? null : k; renderAnalytics(); }
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && anMonth) closeMonth(); });
+
+        function donutSvg(cnt, total) {
+            const C = 2 * Math.PI * 40;
+            let off = 0;
+            const segs = DEPT_LIST.filter(c => cnt[c] > 0).map(c => {
+                const len = (cnt[c] / total) * C;
+                const s = `<circle cx="60" cy="60" r="40" fill="none" stroke="${CAT_COLORS[c] || '#A9B8C6'}" stroke-width="18" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-off}" transform="rotate(-90 60 60)"></circle>`;
+                off += len;
+                return s;
+            }).join('');
+            return `<svg viewBox="0 0 120 120" class="w-36 h-36 shrink-0" role="img" aria-label="Kateqoriyalar üzrə bölgü">
+                <circle cx="60" cy="60" r="40" fill="none" stroke="#ECF3F9" stroke-width="18"></circle>${segs}
+                <text x="60" y="58" text-anchor="middle" font-size="22" font-weight="700" fill="#0A1931">${total}</text>
+                <text x="60" y="74" text-anchor="middle" font-size="9" fill="#7F9CB6">problem</text></svg>`;
+        }
 
         function renderMonthDetail() {
-            const card = document.getElementById('an-monthDetailCard');
-            if (!card) return;
-            if (!anMonth) { card.classList.add('hidden'); return; }
+            const modal = document.getElementById('monthModal');
+            if (!modal) return;
+            if (!anMonth) { modal.classList.add('hidden'); return; }
             const list = problemsCache.filter(p => {
                 if (!Number.isFinite(p.createdAtMs)) return false;
                 const d = new Date(p.createdAtMs);
@@ -2243,22 +2281,43 @@ Yeni problem: ${description}`;
                 bm.get(k).items.push(p);
             });
             const blds = [...bm.values()].sort((a, b) => b.items.length - a.items.length);
-            const title = `${MONTHS_AZ[anMonth.m]} ${anMonth.y}`;
-            let html = `<h3 class="text-sm font-bold text-slate-900 mb-1">${esc(title)}: binalar üzrə problemlər (${list.length})</h3>
-                <p class="text-[11px] text-slate-400 mb-3">Binanın üzərinə basın, kateqoriyalar üzrə diaqram açılsın.</p>`;
-            if (!blds.length) html += '<p class="text-xs text-slate-400">Bu ay müraciət yoxdur.</p>';
-            html += blds.map(b => `<button type="button" onclick="pickBuilding('${esc(b.k)}')" class="block w-full text-left rounded-lg px-2 py-1 ${anBuilding === b.k ? 'bg-indigo-50' : 'hover:bg-slate-50'}">${analyticsBarRow(esc(b.label), b.items.length, blds[0].items.length, 'bg-orange-500')}</button>`).join('');
-            const sel = blds.find(b => b.k === anBuilding);
-            if (sel) {
+            if (!blds.some(b => b.k === anBuilding)) anBuilding = blds.length ? blds[0].k : null;   // həmişə bir bina seçilidir
+
+            document.getElementById('monthModalTitle').innerText = `${MONTHS_AZ_FULL[anMonth.m]} ${anMonth.y}`;
+            document.getElementById('monthModalSub').innerText = `${list.length} müraciət • ${blds.length} bina`;
+
+            let body;
+            if (!blds.length) {
+                body = '<p class="py-10 text-center text-sm text-slate-400">Bu ay müraciət yoxdur.</p>';
+            } else {
+                const max = blds[0].items.length;
+                const left = blds.map(b => {
+                    const sel = b.k === anBuilding;
+                    return `<button type="button" onclick="pickBuilding('${esc(b.k)}')" class="w-full text-left rounded-xl border px-3.5 py-3 ${sel ? 'border-indigo-300 bg-indigo-50' : 'border-slate-200 hover:bg-slate-50'}">
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
+                            <span class="text-sm font-semibold ${sel ? 'text-indigo-700' : 'text-slate-800'} truncate">${esc(b.label)}</span>
+                            <span class="text-xs font-bold ${sel ? 'text-indigo-700' : 'text-slate-500'}">${b.items.length}</span>
+                        </div>
+                        <div class="h-1.5 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full ${sel ? 'bg-indigo-600' : 'bg-indigo-300'}" style="width:${Math.round((b.items.length / max) * 100)}%"></div></div>
+                    </button>`;
+                }).join('');
+                const sel = blds.find(b => b.k === anBuilding);
                 const cnt = {}; DEPT_LIST.forEach(c => cnt[c] = 0);
                 sel.items.forEach(p => { cnt[DEPT_LIST.includes(p.category) ? p.category : 'Digər']++; });
-                const mx = Math.max(1, ...Object.values(cnt));
-                html += `<div class="mt-4 pt-4 border-t border-slate-100">
-                    <h4 class="text-sm font-bold text-slate-900 mb-3">${esc(sel.label)}: kateqoriyalar üzrə (${sel.items.length})</h4>
-                    ${DEPT_LIST.map(c => analyticsBarRow(esc(DEPT_LABEL[c]), cnt[c], mx, 'bg-indigo-500')).join('')}</div>`;
+                const total = sel.items.length;
+                const legend = DEPT_LIST.map(c => `<li class="flex items-center justify-between gap-3 py-1.5 text-sm ${cnt[c] ? '' : 'opacity-40'}">
+                        <span class="flex items-center gap-2 min-w-0"><span class="w-2.5 h-2.5 rounded-sm shrink-0" style="background:${CAT_COLORS[c] || '#A9B8C6'}"></span><span class="truncate text-slate-700">${esc(DEPT_LABEL[c])}</span></span>
+                        <span class="text-slate-900 font-semibold whitespace-nowrap">${cnt[c]} <span class="text-[11px] font-normal text-slate-400">${Math.round((cnt[c] / total) * 100)}%</span></span></li>`).join('');
+                body = `<div class="grid md:grid-cols-5 gap-6">
+                    <div class="md:col-span-2 space-y-2"><p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wide mb-1">Binalar</p>${left}</div>
+                    <div class="md:col-span-3 rounded-xl bg-slate-50 border border-slate-100 p-5">
+                        <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wide">Kateqoriyalar</p>
+                        <h4 class="text-base font-bold text-slate-900 mb-4">${esc(sel.label)}</h4>
+                        <div class="flex flex-col sm:flex-row items-center gap-5">${donutSvg(cnt, total)}<ul class="flex-1 w-full divide-y divide-slate-200/70">${legend}</ul></div>
+                    </div></div>`;
             }
-            card.innerHTML = html;
-            card.classList.remove('hidden');
+            document.getElementById('monthModalBody').innerHTML = body;
+            modal.classList.remove('hidden');
         }
 
         function deleteFromManage() { const id = manageId; closeManage(); if (id) deleteProblem(id); }
@@ -2329,6 +2388,71 @@ Yeni problem: ${description}`;
         }
 
         window.addEventListener('storage', (e) => { if (e.key === NOTIF_KEY) renderNotifications(); });
+
+        /* ================= ŞƏKİL ƏLAVƏ ETMƏ =================
+           Şəkil brauzerdə kiçildilir (maks. ~480px, JPEG) və müraciətin içində saxlanır:
+           əlavə quraşdırma (Firebase Storage) tələb olunmur. */
+        const MAX_PHOTOS = 3;
+        let attachedPhotos = [];
+
+        function loadImage(file) {
+            return new Promise((resolve, reject) => {
+                const url = URL.createObjectURL(file), img = new Image();
+                img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+                img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('decode')); };
+                img.src = url;
+            });
+        }
+        async function shrinkImage(file) {
+            const img = await loadImage(file);
+            for (const [side, q] of [[480, 0.6], [400, 0.5], [320, 0.45]]) {
+                const k = Math.min(1, side / Math.max(img.width, img.height));
+                const c = document.createElement('canvas');
+                c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+                const ctx = c.getContext('2d');
+                ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+                const out = c.toDataURL('image/jpeg', q);
+                if (out.length < 110000) return out;
+            }
+            throw new Error('big');
+        }
+        async function onPhotosChosen(e) {
+            const msg = document.getElementById('photoMsg');
+            const say = (t) => { msg.textContent = t; msg.classList.remove('hidden'); };
+            msg.classList.add('hidden');
+            const files = [...e.target.files]; e.target.value = '';
+            for (const f of files) {
+                if (attachedPhotos.length >= MAX_PHOTOS) { say('Ən çox ' + MAX_PHOTOS + ' şəkil əlavə etmək olar.'); break; }
+                if (!f.type.startsWith('image/')) { say('Yalnız şəkil faylı seçin.'); continue; }
+                try { attachedPhotos.push(await shrinkImage(f)); }
+                catch { say('Bu şəkli oxumaq alınmadı. Başqa şəkil seçin (JPG və ya PNG).'); }
+            }
+            renderPhotoStrip();
+        }
+        function removePhoto(i) { attachedPhotos.splice(i, 1); renderPhotoStrip(); document.getElementById('photoMsg').classList.add('hidden'); }
+        function renderPhotoStrip() {
+            const el = document.getElementById('photoStrip');
+            if (!el) return;
+            el.classList.toggle('hidden', !attachedPhotos.length);
+            el.classList.toggle('flex', attachedPhotos.length > 0);
+            el.innerHTML = attachedPhotos.map((s, i) => `<div class="relative"><img src="${s}" class="w-16 h-16 object-cover rounded-lg border border-slate-300" alt="">
+                <button type="button" onclick="removePhoto(${i})" class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-slate-800 text-white text-[10px] leading-5 text-center" title="Sil">✕</button></div>`).join('');
+        }
+        const photoList = (p) => (Array.isArray(p.photos) ? p.photos : []).filter(s => typeof s === 'string' && s.startsWith('data:image/'));
+        function photoThumbs(p) {
+            const l = photoList(p);
+            return l.length ? `<div class="flex flex-wrap gap-1.5 mt-2">${l.map((s, i) => `<img src="${s}" onclick="openPhotoOf('${esc(p.id)}', ${i})" class="w-14 h-14 object-cover rounded-lg border border-slate-200 cursor-pointer" title="Böyütmək üçün basın" alt="">`).join('')}</div>` : '';
+        }
+        function openPhotoOf(id, i) {
+            const p = problemsCache.find(x => x.id === id) || Object.values(localTickets).find(x => x.id === id);
+            const s = p && photoList(p)[i];
+            if (!s) return;
+            document.getElementById('photoViewerImg').src = s;
+            document.getElementById('photoViewer').classList.remove('hidden');
+        }
+        function closePhoto() { document.getElementById('photoViewer').classList.add('hidden'); }
+
+        const MONTHS_AZ_FULL = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'İyun', 'İyul', 'Avqust', 'Sentyabr', 'Oktyabr', 'Noyabr', 'Dekabr'];
 
     </script>
     <!-- Firebase -->
